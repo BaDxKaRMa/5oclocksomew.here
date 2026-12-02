@@ -1,34 +1,41 @@
 import { featuredZones, cityLabels } from './locations.mjs';
-import { rules, rulesStart, rulesEnd, zones } from './zone-rules.mjs';
+import { rules, rulesStart, rulesEnd, zones, zoneAliases } from './zone-rules.mjs';
 
 const SECOND = 1000;
 const DAY = 24 * 60 * 60 * SECOND;
 const FIVE_PM = 17 * 60 * 60 * SECOND;
 
 const regionNames = new Intl.DisplayNames('en', { type: 'region' });
-const localTimeDisplay = new Intl.DateTimeFormat('en-US', {
-  timeZone: 'UTC', hour: 'numeric', minute: '2-digit', hour12: true,
-});
+const clockOptions = { hour: 'numeric', minute: '2-digit', hour12: true };
+const calendarOptions = { weekday: 'short', month: 'short', day: 'numeric', ...clockOptions };
+const localTimeDisplay = new Intl.DateTimeFormat('en-US', { ...clockOptions, timeZone: 'UTC' });
+const localDateDisplay = new Intl.DateTimeFormat('en-US', { ...calendarOptions, timeZone: 'UTC' });
 const fallbackFormatters = new Map();
 const dayCache = new Map();
 const ranks = new Map(featuredZones.map((zone, index) => [zone, index]));
 const ruleByZone = new Map(zones.map(([zone, , rule]) => [zone, rules[rule]]));
+for (const [alias, target] of Object.entries(zoneAliases)) ruleByZone.set(alias, ruleByZone.get(target));
 const places = zones.map(([zone, countryCode]) => ({
   zone, countryCode, country: regionNames.of(countryCode),
   city: cityLabels[zone] ?? zone.slice(zone.lastIndexOf('/') + 1).replaceAll('_', ' '),
 })).sort((a, b) =>
   (ranks.get(a.zone) ?? zones.length) - (ranks.get(b.zone) ?? zones.length));
 
-function wallTime(zone, at) {
+function bundledOffset(zone, at) {
+  if (at < rulesStart || at >= rulesEnd) return undefined;
   const rule = ruleByZone.get(zone);
-  if (rule && at >= rulesStart && at < rulesEnd) {
-    const elapsed = (at - rulesStart) / 60000;
-    let offset = rule[0];
-    for (let i = 1; i < rule.length && rule[i] <= elapsed; i += 2) {
-      offset = rule[i + 1];
-    }
-    return withinDay(at + offset * 60000);
+  if (!rule) return undefined;
+  const elapsed = (at - rulesStart) / 60000;
+  let offset = rule[0];
+  for (let i = 1; i < rule.length && rule[i] <= elapsed; i += 2) {
+    offset = rule[i + 1];
   }
+  return offset;
+}
+
+function wallTime(zone, at) {
+  const offset = bundledOffset(zone, at);
+  if (offset !== undefined) return withinDay(at + offset * 60000);
 
   if (!fallbackFormatters.has(zone)) {
     try {
@@ -103,4 +110,32 @@ export function pourSchedule(now = Date.now()) {
 
 export function formatLocalTime(at, zone) {
   return localTimeDisplay.format(wallTime(zone, new Date(at).getTime()));
+}
+
+/** One visitor's arrival labels, using the same civil-time rules as the clock. */
+export function createVisitorTimeFormatter(timeZone = new Intl.DateTimeFormat().resolvedOptions().timeZone) {
+  let browserTime;
+  let browserDate;
+  return function formatArrival(value) {
+    const at = new Date(value).getTime();
+    const offset = bundledOffset(timeZone, at);
+    if (offset === undefined) {
+      // Device rules cover UTC, fixed offsets and dates outside our snapshot.
+      browserTime ??= new Intl.DateTimeFormat('en-US', { ...clockOptions, timeZone });
+      browserDate ??= new Intl.DateTimeFormat('en-US', { ...calendarOptions, timeZone, timeZoneName: 'short' });
+      const parts = browserDate.formatToParts(at);
+      return {
+        time: browserTime.format(at),
+        dateTime: parts.map(part => part.value).join(''),
+        zoneLabel: parts.find(part => part.type === 'timeZoneName').value,
+      };
+    }
+
+    const shifted = at + offset * 60000;
+    const absolute = Math.abs(offset);
+    const hours = String(Math.floor(absolute / 60)).padStart(2, '0');
+    const minutes = String(absolute % 60).padStart(2, '0');
+    const zoneLabel = offset === 0 ? 'UTC' : `UTC${offset < 0 ? '−' : '+'}${hours}:${minutes}`;
+    return { time: localTimeDisplay.format(shifted), dateTime: `${localDateDisplay.format(shifted)} ${zoneLabel}`, zoneLabel };
+  };
 }

@@ -97,7 +97,7 @@ dialog.pour-scene {
 
 
 @media (max-aspect-ratio: 9/10) {
-  .scene-frame { min-height:30rem; }
+  .scene-frame { min-height:30rem; display:grid; grid-template:minmax(0,1fr) auto / minmax(0,1fr); }
   .scene-bar { inset: max(1rem,env(safe-area-inset-top)) 5% auto; }
   .scene-brand { gap:.35rem; }
   .scene-brand img { width:2.1rem; height:2.1rem; }
@@ -106,7 +106,12 @@ dialog.pour-scene {
   .scene-intro { font-size:clamp(1.5rem,5.3vw,2.5rem); }
   .scene-city { font-size:clamp(2.7rem,min(11.2vw,7.4vh),5.05rem); margin-top:.1em; }
   .scene-place { margin:.65rem 0 0; font-size:1rem; }
-  .scene-artwork { right:0; bottom:4%; width:100%; height:58%; }
+  .scene-artwork { grid-area:1 / 1 / 2 / 2; right:0; bottom:4%; width:100%; height:58%; }
+  .scene-audio-notice {
+    position:static; grid-area:2 / 1; justify-self:center;
+    margin:.25rem 5% max(.65rem,env(safe-area-inset-bottom)); padding:.4rem .75rem;
+    border-radius:.4rem; text-align:center; font-size:.85rem;
+  }
 }
 @media (max-height:33rem) and (min-aspect-ratio: 1/1) {
   .scene-bar { top:.65rem; }

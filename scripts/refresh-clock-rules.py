@@ -32,12 +32,20 @@ def zone_rule(zone, start, end):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--year', type=int, default=datetime.now(timezone.utc).year)
+    parser.add_argument('--year', type=int, default=datetime.now(timezone.utc).year,
+                        help='first UTC calendar year to include (default: current year)')
+    parser.add_argument('--years', type=int, default=2,
+                        help='number of consecutive UTC calendar years to include (default: 2)')
     parser.add_argument('--tzdir', type=Path, default=Path('/usr/share/zoneinfo'))
     options = parser.parse_args()
+    if options.years < 1:
+        parser.error('--years must be a positive integer')
+    if options.year < 1 or options.year + options.years > datetime.max.year:
+        parser.error('the start and end of the data window must be representable calendar years')
     start = int(datetime(options.year, 1, 1, tzinfo=timezone.utc).timestamp()) // 60
-    end = int(datetime(options.year + 2, 1, 1, tzinfo=timezone.utc).timestamp()) // 60
-    version = (options.tzdir / 'tzdata.zi').read_text().splitlines()[0].split()[-1]
+    end = int(datetime(options.year + options.years, 1, 1, tzinfo=timezone.utc).timestamp()) // 60
+    source_lines = (options.tzdir / 'tzdata.zi').read_text().splitlines()
+    version = source_lines[0].split()[-1]
 
     rule_ids = {}
     zones = []
@@ -50,9 +58,21 @@ def main():
         index = rule_ids.setdefault(rule, len(rule_ids))
         zones.append([name, country, index])
 
+    # Browsers can return legacy names (e.g. Cuba or Asia/Calcutta) for the
+    # visitor's zone. Resolve them without adding duplicate destinations.
+    names = {name for name, _, _ in zones}
+    aliases = {}
+    for line in source_lines:
+        words = line.split()
+        if words and words[0] in ('L', 'Link'):
+            target, alias = words[1:3]
+            if target in names and alias not in names:
+                aliases[alias] = target
+
     lines = [
         f'// IANA tzdb {version}, public domain. https://www.iana.org/time-zones',
-        f'// Generated with python3 scripts/refresh-clock-rules.py --year {options.year}',
+        f'// Generated with python3 scripts/refresh-clock-rules.py --year {options.year} --years {options.years}',
+        f'export const tzdbVersion = {json.dumps(version.partition("-")[0])};',
         f'export const rulesStart = {start * 60000};',
         f'export const rulesEnd = {end * 60000};',
         '// Each rule gives the initial offset in minutes, followed by',
@@ -64,6 +84,9 @@ def main():
         'export const zones = [',
         *(f'  {json.dumps(row)},' for row in zones),
         '];',
+        'export const zoneAliases = {',
+        *(f'  {json.dumps(alias)}: {json.dumps(target)},' for alias, target in sorted(aliases.items())),
+        '};',
     ]
     target = Path(__file__).resolve().parents[1] / 'dist' / 'zone-rules.mjs'
     target.write_text('\n'.join(lines) + '\n')

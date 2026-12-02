@@ -1,0 +1,23 @@
+name: Check time zone data
+
+on:
+  schedule:
+    - cron: '17 12 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check IANA release and remaining coverage
+        run: |
+          curl --fail --silent --show-error --retry 2 --max-time 20 \
+            https://data.iana.org/time-zones/tzdb/version --output "$RUNNER_TEMP/iana-version"
+          node scripts/check-time-zone-data.mjs "$RUNNER_TEMP/iana-version"

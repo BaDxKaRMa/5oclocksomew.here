@@ -1,0 +1,30 @@
+name: Check the live site
+
+on:
+  workflow_call:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 12 * * *'
+
+permissions:
+  contents: read
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+      - name: Check HTTPS, redirects and release files
+        run: |
+          # Give the public CDN time to serve a newly published release.
+          for delay in 0 15 30 60 120; do
+            sleep "$delay"
+            if node scripts/check-live.mjs; then exit 0; fi
+          done
+          exit 1

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { formatLocalTime, pourSchedule, upcomingPours } from '../dist/clock.mjs';
+import { createVisitorTimeFormatter, formatLocalTime, pourSchedule, upcomingPours } from '../dist/clock.mjs';
 
 test('keeps the destination live for the entire 5:00 minute, then features the next round', () => {
   const five = Date.parse('2026-01-15T11:15:00Z');
@@ -106,4 +106,40 @@ test('dates outside the bundled range fall back to the runtime timezone rules', 
   assert.equal(event.at, at);
   assert.equal(event.place.zone, 'Asia/Kathmandu');
   assert.match(formatLocalTime(at, event.place.zone), /^5:00\sPM$/);
+});
+
+test('visitor labels use bundled Havana rules for both current and legacy zone names', () => {
+  const at = Date.parse('2026-12-02T21:00:00Z');
+  for (const zone of ['America/Havana', 'Cuba']) {
+    const label = createVisitorTimeFormatter(zone)(at);
+    assert.match(label.time, /^5:00\sPM$/);
+    assert.match(label.dateTime, /^Wed, Dec 2, 5:00\sPM UTC−04:00$/);
+    assert.equal(label.zoneLabel, 'UTC−04:00');
+  }
+});
+
+test('visitor calendar rolls across midnight and uses the offset at each arrival', () => {
+  const cases = [
+    ['Pacific/Kiritimati', '2026-12-31T12:00:00Z', /^Fri, Jan 1, 2:00\sAM UTC\+14:00$/],
+    ['Pacific/Honolulu', '2026-01-01T08:00:00Z', /^Wed, Dec 31, 10:00\sPM UTC−10:00$/],
+    ['Asia/Katmandu', '2026-12-02T21:00:00Z', /^Thu, Dec 3, 2:45\sAM UTC\+05:45$/],
+    ['US/Eastern', '2026-03-08T06:59:00Z', /^Sun, Mar 8, 1:59\sAM UTC−05:00$/],
+    ['US/Eastern', '2026-03-08T07:00:00Z', /^Sun, Mar 8, 3:00\sAM UTC−04:00$/],
+  ];
+  for (const [zone, instant, expected] of cases) {
+    assert.match(createVisitorTimeFormatter(zone)(Date.parse(instant)).dateTime, expected, zone);
+  }
+});
+
+test('UTC, fixed offsets and dates outside the data window use the visitor’s native formatter', () => {
+  const cases = [
+    ['UTC', '2026-12-02T21:00:00Z'],
+    ['Etc/GMT+5', '2026-12-02T21:00:00Z'],
+    ['America/Havana', '2030-12-02T21:00:00Z'],
+  ];
+  for (const [timeZone, instant] of cases) {
+    const at = Date.parse(instant);
+    const native = new Intl.DateTimeFormat('en-US', { timeZone, hour: 'numeric', minute: '2-digit' });
+    assert.equal(createVisitorTimeFormatter(timeZone)(at).time, native.format(at), timeZone);
+  }
 });

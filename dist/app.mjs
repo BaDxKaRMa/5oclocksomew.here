@@ -1,4 +1,4 @@
-import { pourSchedule } from './clock.mjs';
+import { createVisitorTimeFormatter, pourSchedule } from './clock.mjs';
 import { createPour } from './pour.mjs';
 import { createFlipClock } from './flip-clock.mjs';
 
@@ -9,9 +9,7 @@ const notice = $('#notice');
 const audioUnavailable = 'Audio is unavailable in this browser. The animated pour is ready.';
 const clock = $('.countdown');
 const showCountdown = createFlipClock(clock);
-const timeFormat = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' });
-const dateTimeFormat = new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
-const zoneFormat = new Intl.DateTimeFormat('en-US', { timeZoneName: 'short' });
+const visitorTime = createVisitorTimeFormatter();
 const stampIcons = ['globe', 'sun', 'compass'];
 let schedule;
 let tickTimer;
@@ -26,7 +24,7 @@ function openDetails(title, children, event) {
     country.textContent = event.place.country;
     const time = arrival.querySelector('time');
     time.dateTime = new Date(event.at).toISOString();
-    time.textContent = dateTimeFormat.format(event.at);
+    time.textContent = visitorTime(event.at).dateTime;
   }
   const content = $('#dialog-content');
   content.replaceChildren(...children);
@@ -61,7 +59,7 @@ function showPlaces(event) {
   openDetails(event.place.city, [heading, list], event);
 }
 
-function makeArrival(event, index) {
+function makeArrival(event, index, label) {
   const button = document.createElement('button');
   button.className = 'arrival';
   button.type = 'button';
@@ -71,13 +69,13 @@ function makeArrival(event, index) {
   button.querySelector('.country').textContent = event.place.country;
   const time = button.querySelector('time');
   time.dateTime = new Date(event.at).toISOString();
-  time.textContent = timeFormat.format(event.at);
+  time.textContent = label.time;
   button.setAttribute('aria-label', `View the ${time.textContent} pour in ${event.place.city}, ${event.place.country}`);
   button.addEventListener('click', () => showPlaces(event));
   return button;
 }
 
-function showSchedule(now) {
+function showSchedule() {
   const { isFive, event, following } = schedule;
   const place = event.place;
   document.body.classList.toggle('is-five', isFive);
@@ -89,9 +87,11 @@ function showSchedule(now) {
   $('#now-time').hidden = !isFive;
   $('#place').textContent = `${place.city}, ${place.country}`;
   $('#place').disabled = false;
-  $('#upcoming').replaceChildren(...following.map(makeArrival));
-  const zone = zoneFormat.formatToParts(now).find((part) => part.type === 'timeZoneName')?.value;
-  $('#local-note').textContent = zone ? `Your local time (${zone})` : 'Your local time';
+  const labels = following.map(event => visitorTime(event.at));
+  $('#upcoming').replaceChildren(...following.map((event, i) => makeArrival(event, i, labels[i])));
+  const zone = labels[0].zoneLabel;
+  const sharedZone = labels.every(label => label.zoneLabel === zone);
+  $('#local-note').textContent = sharedZone ? `Your local time (${zone})` : 'Your local time';
 }
 
 function tick(rejoin = false) {
@@ -102,13 +102,13 @@ function tick(rejoin = false) {
   schedule = pourSchedule(now);
   const changed = !previous || previous.event.at !== schedule.event.at || previous.isFive !== schedule.isFive;
   const openingLiveRound = changed && previous && schedule.isFive;
-  if (changed && !openingLiveRound) showSchedule(now);
+  if (changed && !openingLiveRound) showSchedule();
   if (schedule.isFive) {
     if (changed || rejoin || now < lastSeen) {
       if (dialog.open) dialog.close();
       pour.show({
         event: schedule.event, elapsedMs: now - schedule.event.at,
-        onCovered: openingLiveRound ? () => showSchedule(Date.now()) : undefined,
+        onCovered: openingLiveRound ? showSchedule : undefined,
       });
     }
   } else {

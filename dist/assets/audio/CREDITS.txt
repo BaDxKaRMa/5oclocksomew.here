@@ -3,7 +3,7 @@ Five O’Clock Somewhere audio sources
 Each source recording was released under CC0 1.0 Universal.
 https://creativecommons.org/publicdomain/zero/1.0/
 
-pour.mp3
+pour.mp3 and pour-lite.mp3 (stereo and low-bandwidth versions of the same mix)
 “Opening Can and Drinking from Can” by BloopsSFX (can opening)
 https://freesound.org/people/BloopsSFX/sounds/645703/
 
@@ -18,7 +18,7 @@ sip.mp3
 “Drink Sip and Swallow” by Ashe Kirk / Owlish Media (OwlStorm)
 https://freesound.org/people/OwlStorm/sounds/320139/
 
-beach.mp3
+beach.mp3 and beach-lite.mp3 (stereo and low-bandwidth versions of the same mix)
 “Gentle small waves lapping on shore.wav” by Alex_hears_things (shoreline)
 https://freesound.org/people/Alex_hears_things/sounds/352356/
 

@@ -74,10 +74,6 @@ export function createPour({ onSoundChange } = {}) {
       audioFailed = !enabled;
       syncSoundButton();
       onSoundChange?.(soundOn, audioFailed);
-      if (!enabled || !current || current.leaving) return;
-      const age = Date.now() - current.phaseStartedAt;
-      if (current.scene.dataset.phase === 'pour') audio.playPour(age);
-      if (current.scene.dataset.phase === 'drain') audio.playDrain(age);
     });
   }
 
@@ -118,6 +114,10 @@ export function createPour({ onSoundChange } = {}) {
     current.scene.close();
     current.scene.remove();
     document.documentElement.classList.remove('pour-open');
+    // A new round can replace the original “Next on tap” button.
+    if (current.opener && !current.opener.isConnected && document.activeElement === document.body) {
+      document.getElementById('place')?.focus();
+    }
     current = undefined;
   }
 
@@ -200,7 +200,7 @@ export function createPour({ onSoundChange } = {}) {
     dismiss();
     const scene = createScene(event, preview);
     const travel = createPostcardTravel(scene);
-    current = { scene, travel, event, preview, onCovered, covered:false, phaseStartedAt: Date.now() };
+    current = { scene, travel, event, preview, onCovered, covered:false, phaseStartedAt: Date.now(), opener:document.activeElement };
     scene.dataset.phase = 'arrival';
     scene.querySelector('.scene-close').addEventListener('click', returnToClock);
     scene.addEventListener('cancel', (e) => {

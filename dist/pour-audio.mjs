@@ -1,71 +1,103 @@
 const pourUrl = new URL('./assets/audio/pour.mp3', import.meta.url);
+const pourLiteUrl = new URL('./assets/audio/pour-lite.mp3', import.meta.url);
 const sipUrl = new URL('./assets/audio/sip.mp3', import.meta.url);
 const beachUrl = new URL('./assets/audio/beach.mp3', import.meta.url);
-
-async function loadRecording(context, url) {
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`Couldn't load ${url.pathname}: ${response.status}`);
-  return context.decodeAudioData(await response.arrayBuffer());
-}
+const beachLiteUrl = new URL('./assets/audio/beach-lite.mp3', import.meta.url);
 
 export function createPourAudio(onStateChange) {
   let context;
-  let recordings;
   let enabled = false;
   let revision = 0;
-  let playback = 0;
-  let voice;
-  let beachRecording;
+  const recordings = new Map();
+
+  let cue;
+  let cueVoice;
+  let stereoPour;
   let beachEnteredAt = null;
-  let beachRevision = 0;
+  let beachRequest;
   let beachVoice;
+  let stereoBeachReady = false;
   const beachVoices = new Set();
 
+  function recording(url) {
+    if (!recordings.has(url)) {
+      const request = fetch(url).then(async response => {
+        if (!response.ok) throw new Error(`Couldn't load ${url.pathname}: ${response.status}`);
+        return context.decodeAudioData(await response.arrayBuffer());
+      }).catch(error => {
+        recordings.delete(url);
+        throw error;
+      });
+      recordings.set(url, request);
+    }
+    return recordings.get(url);
+  }
+
+  function startVoice(buffer, offset, loop, fade, onEnd) {
+    const source = context.createBufferSource();
+    const gain = context.createGain();
+    const now = context.currentTime;
+    source.buffer = buffer;
+    source.loop = loop;
+    gain.gain.setValueAtTime(0, now);
+    gain.gain.setTargetAtTime(1, now, fade);
+    source.connect(gain).connect(context.destination);
+    const voice = { source, gain };
+    source.addEventListener('ended', () => {
+      source.disconnect();
+      gain.disconnect();
+      onEnd(voice);
+    }, { once: true });
+    source.start(0, offset);
+    return voice;
+  }
+
+  function fadeOut(voice, seconds) {
+    const now = context.currentTime;
+    if (context.state !== 'running' || !seconds) {
+      voice.source.stop(now);
+      return;
+    }
+    voice.gain.gain.setTargetAtTime(0, now, seconds / 5);
+    voice.source.stop(now + seconds);
+  }
+
   function stopBeach(immediate) {
-    beachRevision++;
-    const now = context?.currentTime ?? 0;
-    // A mute also silences the tail of a beach we have just stepped away from.
-    for (const active of beachVoices) {
-      if (!immediate && active !== beachVoice) continue;
-      active.gain.gain.setTargetAtTime(0, now, immediate ? 0.004 : 0.19);
-      active.source.stop(now + (immediate ? 0.025 : 0.85));
+    beachRequest = undefined;
+    for (const voice of beachVoices) {
+      if (immediate || voice === beachVoice) fadeOut(voice, immediate ? 0.025 : 0.85);
     }
     beachVoice = undefined;
   }
 
   async function startBeach() {
-    if (!enabled || beachEnteredAt === null || beachVoice) return;
-    const request = ++beachRevision;
-    try {
-      beachRecording ??= loadRecording(context, beachUrl).catch(error => {
-        beachRecording = undefined;
-        throw error;
-      });
-      const [buffer] = await Promise.all([
-        beachRecording,
-        context.state === 'running' ? undefined : context.resume(),
-      ]);
-      if (request !== beachRevision || context.state !== 'running') return;
-      const now = context.currentTime;
-      const source = context.createBufferSource();
-      const gain = context.createGain();
-      source.buffer = buffer;
-      source.loop = true;
-      gain.gain.setValueAtTime(0, now);
-      gain.gain.setTargetAtTime(1, now, 0.4);
-      source.connect(gain).connect(context.destination);
-      const active = { source, gain };
-      beachVoice = active;
-      beachVoices.add(active);
-      source.addEventListener('ended', () => {
-        beachVoices.delete(active);
-        if (beachVoice === active) beachVoice = undefined;
-        source.disconnect();
-        gain.disconnect();
-      }, { once: true });
-      source.start(0, ((performance.now() - beachEnteredAt) / 1000) % buffer.duration);
-    } catch {
-      // A failed ambience download still leaves the foreground cues available.
+    if (!enabled || context.state !== 'running' || beachEnteredAt === null || beachRequest) return;
+    const request = {};
+    beachRequest = request;
+    // The small rendition covers the same minute, including every gull call.
+    // Start there on a cold visit, then crossfade to stereo at the same position.
+    const renditions = stereoBeachReady ? [beachUrl] : [beachLiteUrl, beachUrl];
+    for (const url of renditions) {
+      try {
+        const buffer = await recording(url);
+        if (url === beachUrl) stereoBeachReady = true;
+        if (beachRequest !== request || context.state !== 'running') return;
+        const old = beachVoice;
+        const age = (performance.now() - beachEnteredAt) / 1000;
+        beachVoice = startVoice(buffer, age % buffer.duration, true, old ? 0.09 : 0.22,
+          voice => beachVoices.delete(voice));
+        beachVoices.add(beachVoice);
+        if (old) {
+          fadeOut(old, 0.45);
+        } else {
+          // Give both small first-use tracks a head start over the stereo masters.
+          void recording(sipUrl).catch(() => {});
+          void recording(pourUrl).then(buffer => { stereoPour = buffer; }, () => {});
+        }
+      } catch {
+        // Either rendition can carry the shore on its own.
+        if (beachRequest !== request) return;
+      }
     }
   }
 
@@ -79,76 +111,83 @@ export function createPourAudio(onStateChange) {
     stopBeach(immediate);
   }
 
+  function stopCueVoice() {
+    if (cueVoice) fadeOut(cueVoice, 0.025);
+    cueVoice = undefined;
+  }
+
   function stop() {
-    playback++;
-    if (!voice) return;
-    const { source, gain } = voice;
-    voice = null;
-    const now = context.currentTime;
-    // A short fade keeps a dismissal or a mute halfway through a gulp click-free.
-    gain.gain.cancelScheduledValues(now);
-    gain.gain.setTargetAtTime(0, now, 0.004);
-    source.stop(now + 0.025);
+    cue = undefined;
+    stopCueVoice();
+  }
+
+  function cueRecording(url) {
+    if (url !== pourUrl) return recording(url);
+    return stereoPour ?? recording(pourLiteUrl).catch(() => recording(pourUrl));
+  }
+
+  async function startCue() {
+    if (!enabled || context.state !== 'running' || !cue || cueVoice) return;
+    const requested = cue;
+    try {
+      const buffer = await cueRecording(requested.url);
+      if (!enabled || cue !== requested || cueVoice || context.state !== 'running') return;
+      const age = (performance.now() - requested.startedAt) / 1000;
+      if (age >= buffer.duration) return;
+      cueVoice = startVoice(buffer, age, false, 0.002, voice => {
+        if (cueVoice === voice) cueVoice = undefined;
+      });
+    } catch {
+      // A missed cue leaves the other recordings and the animation available.
+    }
+  }
+
+  function play(url, elapsedMs = 0) {
+    stopCueVoice();
+    cue = { url, startedAt: performance.now() - Math.max(0, elapsedMs) };
+    void startCue();
+  }
+
+  function syncPlayback() {
+    if (enabled && context.state === 'running') {
+      void startBeach();
+      void startCue();
+    } else {
+      // The audio clock stops during an interruption, but the scene clock keeps
+      // moving. Recreate each voice at the scene's elapsed time when it resumes.
+      stopBeach(true);
+      stopCueVoice();
+    }
+    onStateChange?.();
   }
 
   async function setEnabled(on) {
     const request = ++revision;
     enabled = false;
     if (!on) {
-      stop();
+      stopCueVoice();
       stopBeach(true);
       return false;
     }
-
     try {
       const Audio = globalThis.AudioContext || globalThis.webkitAudioContext;
       if (!Audio) return false;
       if (!context) {
         context = new Audio();
-        if (onStateChange) context.addEventListener('statechange', onStateChange);
+        context.addEventListener('statechange', syncPlayback);
       }
-      // Invoke resume directly in the button gesture, before awaiting asset I/O.
+      // Resume within the gesture. Downloads never determine whether sound is on.
       const resume = context.state === 'running' ? Promise.resolve() : context.resume();
-      recordings ??= Promise.all([loadRecording(context, pourUrl), loadRecording(context, sipUrl)]);
-      await Promise.all([resume, recordings]);
+      if (!stereoPour) void recording(pourLiteUrl).catch(() => {});
+      await resume;
       if (request === revision) {
         enabled = context.state === 'running';
-        void startBeach();
+        syncPlayback();
       }
     } catch {
-      if (request === revision) recordings = undefined;
+      // A later user gesture can retry an interrupted audio session.
     }
     return enabled;
-  }
-
-  async function play(recordingIndex, elapsedMs = 0) {
-    stop();
-    if (!enabled) return;
-    const request = playback;
-    const requestedAt = performance.now();
-    try {
-      if (context.state !== 'running') await context.resume();
-      const buffers = await recordings;
-      if (!enabled || request !== playback || context.state !== 'running') return;
-      const buffer = buffers[recordingIndex];
-      const offset = (Math.max(0, elapsedMs) + performance.now() - requestedAt) / 1000;
-      if (offset >= buffer.duration) return;
-      const source = context.createBufferSource();
-      const gain = context.createGain();
-      source.buffer = buffer;
-      gain.gain.setValueAtTime(0, context.currentTime);
-      gain.gain.linearRampToValueAtTime(1, context.currentTime + 0.008);
-      source.connect(gain).connect(context.destination);
-      voice = { source, gain };
-      source.addEventListener('ended', () => {
-        source.disconnect();
-        gain.disconnect();
-        if (voice?.source === source) voice = null;
-      }, { once: true });
-      source.start(0, offset);
-    } catch {
-      // The host can interrupt an audio session when the page goes to sleep.
-    }
   }
 
   return {
@@ -160,8 +199,8 @@ export function createPourAudio(onStateChange) {
     },
     enterBeach,
     leaveBeach,
-    playPour: elapsedMs => play(0, elapsedMs),
-    playDrain: elapsedMs => play(1, elapsedMs),
+    playPour: elapsedMs => play(pourUrl, elapsedMs),
+    playDrain: elapsedMs => play(sipUrl, elapsedMs),
     stop,
   };
 }
