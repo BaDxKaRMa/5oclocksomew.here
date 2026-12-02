@@ -6,6 +6,7 @@ const $ = (selector) => document.querySelector(selector);
 const pour = createPour({ onSoundChange: showSoundState });
 const dialog = $('#details');
 const notice = $('#notice');
+const audioUnavailable = 'Audio is unavailable in this browser. The animated pour is ready.';
 const clock = $('.countdown');
 const showCountdown = createFlipClock(clock);
 const timeFormat = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' });
@@ -125,7 +126,7 @@ function tick(rejoin = false) {
 $('#how').addEventListener('click', () => openDetails('How the clock works', [
   paragraph('Somewhere around the world, the workday is wrapping up. This clock counts down to the next time a place reaches exactly 5:00 PM.'),
   paragraph('Tap a destination to see which places share the moment. “Next on tap” shows the following three pours in your local time, including half-hour and quarter-hour time zones.'),
-  paragraph('At five, the postcard opens onto the beach. Turn on sound to hear the surf and gulls as the can cracks and the pint fills. The glass stays full until the last sip at 5:01. Try “Preview the pour” to hear it now.')
+  paragraph('At five, the postcard opens onto the beach. Waves and gulls accompany the pour, and the glass stays full until the last sip at 5:01. Try “Preview the pour” to hear it now.')
 ]));
 $('#close-dialog').addEventListener('click', () => dialog.close());
 dialog.addEventListener('click', (event) => {
@@ -147,26 +148,26 @@ function openPour() {
 $('#preview').addEventListener('click', openPour);
 $('#postcard-play').addEventListener('click', openPour);
 
-function showSoundState(enabled) {
+function showSoundState(enabled, unavailable) {
   $('#sound').setAttribute('aria-pressed', String(enabled));
   $('#sound-text').textContent = enabled ? 'Sound on' : 'Sound off';
   $('#volume-icon').setAttribute('href', enabled ? '#sound-on' : '#sound-off');
-}
-
-$('#sound').addEventListener('click', async () => {
-  const requested = !pour.soundEnabled;
-  const button = $('#sound');
-  button.disabled = true;
-  const enabled = await pour.setSound(requested);
-  button.disabled = false;
-  showSoundState(enabled);
-  if (requested && !enabled) {
-    notice.textContent = 'Audio is unavailable in this browser. The animated pour is ready.';
+  if (unavailable) {
+    notice.textContent = audioUnavailable;
     notice.hidden = false;
-  } else {
+  } else if (notice.textContent === audioUnavailable) {
     notice.hidden = true;
   }
-});
+}
+
+showSoundState(pour.soundEnabled);
+$('#sound').addEventListener('click', () => pour.setSound(!pour.soundEnabled));
+function unlockOnInteraction(event) {
+  if (!event.isTrusted || event.target.closest?.('#sound, .scene-sound')) return;
+  pour.activateSound();
+}
+document.addEventListener('click', unlockOnInteraction, true);
+document.addEventListener('keydown', unlockOnInteraction, true);
 
 try {
   tick();

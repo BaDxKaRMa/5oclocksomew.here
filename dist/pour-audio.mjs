@@ -8,7 +8,7 @@ async function loadRecording(context, url) {
   return context.decodeAudioData(await response.arrayBuffer());
 }
 
-export function createPourAudio() {
+export function createPourAudio(onStateChange) {
   let context;
   let recordings;
   let enabled = false;
@@ -103,7 +103,10 @@ export function createPourAudio() {
     try {
       const Audio = globalThis.AudioContext || globalThis.webkitAudioContext;
       if (!Audio) return false;
-      context ??= new Audio();
+      if (!context) {
+        context = new Audio();
+        if (onStateChange) context.addEventListener('statechange', onStateChange);
+      }
       // Invoke resume directly in the button gesture, before awaiting asset I/O.
       const resume = context.state === 'running' ? Promise.resolve() : context.resume();
       recordings ??= Promise.all([loadRecording(context, pourUrl), loadRecording(context, sipUrl)]);
@@ -151,6 +154,10 @@ export function createPourAudio() {
   return {
     setEnabled,
     get enabled() { return enabled; },
+    get waitingForGesture() { return context?.state === 'suspended'; },
+    resumeOnGesture() {
+      if (context && context.state !== 'running') void context.resume().catch(() => {});
+    },
     enterBeach,
     leaveBeach,
     playPour: elapsedMs => play(0, elapsedMs),

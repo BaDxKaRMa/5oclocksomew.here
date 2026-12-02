@@ -16,7 +16,7 @@ function createScene(event, preview) {
       <header class="scene-bar">
         <div class="scene-brand"><img src="./assets/cap.svg" width="39" height="39" alt=""><span>5oclocksomew<span class="domain-ending">.here</span></span></div>
         <div class="scene-controls">
-          <button type="button" class="scene-sound" aria-label="Celebration sound" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#sound-off"/></svg><span>Sound off</span></button>
+          <button type="button" class="scene-sound" aria-label="Celebration sound" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#sound-on"/></svg><span>Sound on</span></button>
           <button type="button" class="scene-close" aria-label="Back to the clock" title="Back to the clock"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
         </div>
       </header>
@@ -26,7 +26,7 @@ function createScene(event, preview) {
         <p class="scene-place"><svg class="icon" aria-hidden="true"><use href="#pin"/></svg><span></span></p>
       </div>
       <div class="scene-artwork" aria-hidden="true">${pourArt}</div>
-      <p class="scene-audio-notice" role="status" hidden>Audio is unavailable in this browser.</p>
+      <p class="scene-audio-notice" role="status" hidden></p>
     </div></div>`;
   scene.querySelector('#scene-mode span').textContent = preview ? 'Pour preview' : 'Live now';
   scene.querySelector('.scene-city').textContent = event.place.city;
@@ -35,7 +35,13 @@ function createScene(event, preview) {
 }
 
 export function createPour({ onSoundChange } = {}) {
-  const audio = createPourAudio();
+  const audio = createPourAudio(syncSoundButton);
+  const preferenceKey = '5oclock.sound';
+  let soundOn = true;
+  try { soundOn = localStorage.getItem(preferenceKey) !== 'off'; }
+  catch { /* The toggle still works when browser storage is unavailable. */ }
+  let activation;
+  let audioFailed = false;
   let current;
   let phaseTimer;
   let exitTimer;
@@ -43,21 +49,50 @@ export function createPour({ onSoundChange } = {}) {
   function syncSoundButton() {
     if (!current) return;
     const button = current.scene.querySelector('.scene-sound');
-    button.setAttribute('aria-pressed', String(audio.enabled));
-    button.querySelector('span').textContent = audio.enabled ? 'Sound on' : 'Sound off';
-    button.querySelector('use').setAttribute('href', audio.enabled ? '#sound-on' : '#sound-off');
+    button.setAttribute('aria-pressed', String(soundOn));
+    button.querySelector('span').textContent = soundOn ? 'Sound on' : 'Sound off';
+    button.querySelector('use').setAttribute('href', soundOn ? '#sound-on' : '#sound-off');
+    const notice = current.scene.querySelector('.scene-audio-notice');
+    notice.hidden = !soundOn || (!audioFailed && !audio.waitingForGesture);
+    notice.textContent = audioFailed ? 'Audio is unavailable in this browser.' : 'Tap the beach or press a key for sound.';
   }
 
-  async function setSound(on) {
-    const enabled = await audio.setEnabled(on);
+  function activateSound() {
+    if (!soundOn) return;
+    if (activation || audio.enabled) {
+      audio.resumeOnGesture();
+      return;
+    }
+    // A first visit can leave resume() pending until the visitor interacts.
+    // Keep the toggle responsive while the browser grants playback.
+    const attempt = audio.setEnabled(true);
+    activation = attempt;
     syncSoundButton();
-    onSoundChange?.(enabled);
-    if (current && !current.leaving && enabled && on) {
+    attempt.then(enabled => {
+      if (activation !== attempt) return;
+      activation = undefined;
+      audioFailed = !enabled;
+      syncSoundButton();
+      onSoundChange?.(soundOn, audioFailed);
+      if (!enabled || !current || current.leaving) return;
       const age = Date.now() - current.phaseStartedAt;
       if (current.scene.dataset.phase === 'pour') audio.playPour(age);
       if (current.scene.dataset.phase === 'drain') audio.playDrain(age);
+    });
+  }
+
+  function setSound(on) {
+    soundOn = on;
+    audioFailed = false;
+    try { localStorage.setItem(preferenceKey, on ? 'on' : 'off'); }
+    catch { /* Keep this visit's preference in memory. */ }
+    if (on) activateSound();
+    else {
+      activation = undefined;
+      void audio.setEnabled(false);
     }
-    return enabled;
+    syncSoundButton();
+    onSoundChange?.(soundOn, audioFailed);
   }
 
   function stopTimers() {
@@ -172,19 +207,13 @@ export function createPour({ onSoundChange } = {}) {
       e.preventDefault();
       returnToClock();
     });
-    scene.querySelector('.scene-sound').addEventListener('click', async (e) => {
-      const button = e.currentTarget;
-      button.disabled = true;
-      const requested = !audio.enabled;
-      const enabled = await setSound(requested);
-      button.disabled = false;
-      scene.querySelector('.scene-audio-notice').hidden = !requested || enabled;
-    });
+    scene.querySelector('.scene-sound').addEventListener('click', () => setSound(!soundOn));
     syncSoundButton();
     document.body.append(scene);
     document.documentElement.classList.add('pour-open');
     scene.showModal();
     audio.enterBeach(age);
+    activateSound();
     travel.enter(covered);
 
     // The can opens as the camera lands. Late arrivals join the actual round.
@@ -194,5 +223,5 @@ export function createPour({ onSoundChange } = {}) {
     if (preview) exitTimer = setTimeout(() => finish(event.at), PREVIEW_HOLD_END);
   }
 
-  return { show, finish, dismiss, setSound, get soundEnabled() { return audio.enabled; } };
+  return { show, finish, dismiss, setSound, activateSound, get soundEnabled() { return soundOn; } };
 }

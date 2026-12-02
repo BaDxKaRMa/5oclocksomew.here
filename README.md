@@ -12,7 +12,7 @@ From this folder, run:
 python3 -m http.server 5170 --bind 127.0.0.1 --directory dist
 ```
 
-Open [the local site](http://127.0.0.1:5170/). Click **Sound off** to enable beach ambience, the can crack, pour, and last sip. Click the postcard or **Preview the pour** to play the whole sequence in about 13 seconds. Reduced-motion mode uses a short dissolve. Close the scene with the × button or Escape. During a live round, **Join the pour** returns to the bar. Tap a destination on the clock page to see which places reach 5 PM together.
+Open [the local site](http://127.0.0.1:5170/). Sound is on by default. Click the postcard or **Preview the pour** to hear the beach, can crack, pour, and last sip in about 13 seconds. If your browser pauses audio on a first visit during a live round, tap the beach to start listening. Either sound button mutes the site and remembers your choice for future visits. Reduced-motion mode uses a short dissolve. Close the scene with the × button or Escape. During a live round, **Join the pour** returns to the bar. Tap a destination on the clock page to see which places reach 5 PM together.
 
 ## Deployment
 
