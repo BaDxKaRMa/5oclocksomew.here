@@ -16,7 +16,7 @@
 * { box-sizing:border-box; }
 html { background:var(--deep-water); }
 body {
-  margin:0; min-width:280px; min-height:100vh; min-height:100svh;
+  margin:0; min-height:100vh; min-height:100svh;
   display:flex; flex-direction:column; color:var(--ink);
   background:var(--deep-water) url("./assets/harbor-chart.webp") center 52% / cover no-repeat;
   font:1rem/1.5 "DM Sans",system-ui,sans-serif; -webkit-font-smoothing:antialiased;
@@ -240,15 +240,20 @@ h2 { font:800 clamp(1.55rem,2.2vw,2rem)/1.1 var(--display); letter-spacing:-.055
   .sound { width:2.6rem; height:2.6rem; padding:0; }
   .sound span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
   .shell { width:calc(100% - 1.75rem); }
-  .brand { font-size:1.08rem; }
-  nav { gap:.2rem; }
-  h1 { font-size:clamp(2.5rem,14.4vw,3.02rem); }
+  .brand { min-width:0; font-size:1.08rem; }
+  .brand > span { white-space:normal; overflow-wrap:anywhere; }
+  nav { flex:none; gap:.2rem; }
+  h1 { font-size:clamp(2.5rem,14.4vw,3.02rem); overflow-wrap:anywhere; }
+  .destination > span { min-width:0; }
+  .place { overflow-wrap:anywhere; }
   .tile { width:3rem; }
   .tracker-actions { column-gap:.6rem; }
   .preview { padding-inline:.65rem; gap:.4rem; font-size:.85rem; }
   .watch { gap:.4rem; font-size:.8rem; }
   .local-note { font-size:.75rem; }
-  .inscription { font-size:1rem; }
+  .inscription { min-width:0; font-size:1rem; white-space:normal; overflow-wrap:anywhere; }
+  .postmark { flex:none; width:4.75rem; }
+  .postmark svg { width:40%; }
 }
 
 @media(max-width:19rem) {
@@ -265,9 +270,9 @@ h2 { font:800 clamp(1.55rem,2.2vw,2rem)/1.1 var(--display); letter-spacing:-.055
   .masthead-inner { min-height:3rem; }
   .brand img { width:1.8rem; height:1.8rem; }
   .hero { grid-template-columns:minmax(0,1.17fr) minmax(0,1fr); gap:1rem; padding:.5rem 0 1rem; }
-  h1 { font-size:clamp(2rem,5.1vw,3.2rem); margin:.45rem 0 .55rem; }
+  h1 { font-size:clamp(2rem,5.1vw,3.2rem); margin:.35rem 0 .45rem; }
   .destination { font-size:.92rem; }
-  .countdown { --clock-height:2.75rem; margin:.65rem 0 .5rem; padding:.5rem .63rem .4rem; }
+  .countdown { --clock-height:2.75rem; margin:.55rem 0 .45rem; padding:.5rem .63rem .4rem; }
   .tile { width:clamp(2rem,5vw,2.75rem); font-size:2.75rem; }
   .time-unit { gap:.25rem; }
   .time-unit > span { font-size:.6rem; }

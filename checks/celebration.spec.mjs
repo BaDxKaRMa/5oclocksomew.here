@@ -157,7 +157,14 @@ test('the clock fits a very narrow display and keeps the preview visible in land
   await page.setViewportSize({ width: 280, height: 500 });
   await page.goto('/');
   await page.evaluate(() => document.fonts.ready);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(280);
+  const layout = await page.evaluate(() => {
+    const { clientWidth, scrollWidth } = document.documentElement;
+    const overflow = [...document.querySelectorAll('body *')]
+      .filter(element => element.getBoundingClientRect().right > clientWidth + 1)
+      .slice(0, 8).map(element => element.id || element.getAttribute('class') || element.localName);
+    return { clientWidth, scrollWidth, overflow };
+  });
+  expect(layout.scrollWidth, `Elements beyond the viewport: ${layout.overflow.join(', ')}`).toBe(layout.clientWidth);
   await page.setViewportSize({ width: 568, height: 320 });
   await expect(page.locator('#preview')).toBeInViewport({ ratio: 1 });
 });
