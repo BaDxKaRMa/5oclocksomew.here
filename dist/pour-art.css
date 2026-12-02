@@ -1,0 +1,148 @@
+/* Artwork coordinates are SVG user units. The stage controls its displayed size. */
+.pour-scene .pour-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.pour-art .pa-can {
+  transform-origin: 0 0;
+  transform: translate(137px, 351px) rotate(-2deg);
+}
+
+.pa-vessel { transform-origin: 315px 526px; }
+.pa-glass-shadow { transform-origin: 314px 535px; }
+.pa-can-shadow { transform-origin: 137px 541px; }
+.pa-tab { transform-origin: 7px 0; transform: scaleX(.83) rotate(-5deg); }
+.pa-crack, .pa-jet, .pa-afterdrop, .pa-lacing { opacity: 0; }
+.pa-jet-mask { transform-origin: 269px 126px; }
+.pa-rock { transform-origin: 310px 162px; }
+.pa-crown { transform-origin: 312px 157px; }
+.pa-head { animation: pa-settle 3.8s ease-in-out infinite alternate; }
+.pa-bubble { animation: pa-rise var(--rise) ease-in infinite; animation-delay: var(--start); }
+.pa-stream-glints { animation: pa-stream-flow .42s linear infinite; }
+
+.pour-scene[data-phase="pour"] .pa-can { animation: pa-tip-can 5.55s both; }
+.pour-scene[data-phase="pour"] .pa-can-shadow { animation: pa-land-can 5.55s both; }
+.pour-scene[data-phase="pour"] .pa-tab { animation: pa-open-tab .32s .18s ease-out both; }
+.pour-scene[data-phase="pour"] .pa-crack { animation: pa-release .32s .26s linear both; }
+.pour-scene[data-phase="pour"] .pa-jet { animation: pa-pour-stream 4.25s .8s linear both; }
+.pour-scene[data-phase="pour"] .pa-jet-mask { animation: pa-stream-reach .23s .8s ease-in both; }
+.pour-scene[data-phase="pour"] .pa-afterdrop { animation: pa-last-drop .32s 4.98s ease-in both; }
+.pour-scene[data-phase="pour"] .pa-level { animation: pa-fill-glass 4s .98s cubic-bezier(.21,.15,.48,.99) both; }
+.pour-scene[data-phase="pour"] .pa-crown { animation: pa-top-off .52s 4.53s ease-out both; }
+
+.pour-scene[data-phase="drain"] .pa-vessel { animation: pa-drink 1.9s both; }
+.pour-scene[data-phase="drain"] .pa-level { animation: pa-empty-glass 1.57s .14s both; }
+.pour-scene[data-phase="drain"] .pa-rock { animation: pa-slosh 1.9s both; }
+.pour-scene[data-phase="drain"] .pa-crown { animation: pa-cap-falls .25s .12s both; }
+.pour-scene[data-phase="drain"] .pa-glass-shadow { animation: pa-lift-shadow 1.9s both; }
+.pour-scene[data-phase="drain"] .pa-lacing { animation: pa-foam-traces .9s .32s ease-in both; }
+
+@keyframes pa-tip-can {
+  0%, 4% { transform: translate(153px, 77px) rotate(-10deg); }
+  6% { transform: translate(151px, 74px) rotate(-12deg); }
+  8% { transform: translate(153px, 77px) rotate(-9deg); animation-timing-function: cubic-bezier(.27,.11,.46,1); }
+  16%, 86% { transform: translate(272px, 108px) rotate(108deg); }
+  88.8% { transform: translate(272px, 108px) rotate(106deg); animation-timing-function: cubic-bezier(.27,.05,.55,.9); }
+  95% { transform: translate(145px, 264px) rotate(10deg); animation-timing-function: ease-out; }
+  99% { transform: translate(136px, 353px) rotate(-3deg); }
+  100% { transform: translate(137px, 351px) rotate(-2deg); }
+}
+
+@keyframes pa-land-can {
+  0%, 86% { transform: scaleX(.4); opacity: .025; }
+  to { transform: scaleX(1); opacity: .18; }
+}
+
+@keyframes pa-open-tab {
+  0%, 27% { transform: none; }
+  46% { transform: scaleX(.68) rotate(24deg); }
+  to { transform: scaleX(.83) rotate(-5deg); }
+}
+
+@keyframes pa-release {
+  from { opacity: 0; transform: translateY(4px); }
+  28% { opacity: .9; }
+  to { opacity: 0; transform: translateY(-5px); }
+}
+
+@keyframes pa-pour-stream {
+  0% { opacity: 0; }
+  2%, 95.5% { opacity: 1; }
+  99% { opacity: .8; }
+  100% { opacity: 0; }
+}
+
+@keyframes pa-stream-reach { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+@keyframes pa-stream-flow { to { stroke-dashoffset: -67; } }
+
+@keyframes pa-last-drop {
+  0% { transform: none; opacity: 0; }
+  15% { opacity: .92; }
+  to { transform: translate(6px, 25px) scaleY(1.03); opacity: 0; }
+}
+
+@keyframes pa-fill-glass { from { transform: translateY(381px); } to { transform: translateY(0); } }
+
+@keyframes pa-top-off {
+  from { transform: scale(.93,.05); opacity: 0; }
+  22% { opacity: 1; }
+  79% { transform: scale(1,1.06); }
+  to { transform: none; }
+}
+
+@keyframes pa-settle { from { transform: translateX(-3px); } to { transform: translateX(4px); } }
+
+@keyframes pa-rise {
+  0% { transform: translateY(8px); opacity: 0; }
+  16% { opacity: .72; }
+  84% { opacity: .8; }
+  100% { transform: translateY(-39px); opacity: 0; }
+}
+
+@keyframes pa-drink {
+  0%, 100% { transform: none; }
+  24% { transform: translate(-4px,-10px) rotate(-8deg); }
+  57% { transform: translate(-13px,-21px) rotate(-18deg); }
+  75% { transform: translate(-14px,-24px) rotate(-21deg); }
+  91% { transform: translate(-4px,-5px) rotate(-5deg); }
+  97% { transform: translateY(1px) rotate(.6deg); }
+}
+
+@keyframes pa-empty-glass {
+  0% { transform: translateY(0); }
+  24% { transform: translateY(64px); }
+  43% { transform: translateY(117px); }
+  61% { transform: translateY(206px); }
+  72% { transform: translateY(249px); }
+  100% { transform: translateY(414px); }
+}
+
+@keyframes pa-slosh {
+  0%, 100% { transform: none; }
+  28% { transform: rotate(8deg); }
+  60%, 79% { transform: rotate(20deg); }
+}
+
+@keyframes pa-cap-falls {
+  from { transform: none; opacity: 1; }
+  to { transform: scale(1,.05); opacity: 0; }
+}
+
+@keyframes pa-lift-shadow {
+  0%, 100% { opacity: .2; transform: none; }
+  60%, 79% { opacity: .1; transform: translateX(-13px) scaleX(.84); }
+}
+
+@keyframes pa-foam-traces { from { opacity: 0; } to { opacity: .7; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .pour-scene .pour-art * { animation: none !important; }
+  .pour-scene[data-phase="drain"] .pa-level { transform: translateY(414px); }
+  .pour-scene[data-phase="drain"] .pa-crown { opacity: 0; }
+  .pour-scene[data-phase="drain"] .pa-lacing { opacity: .7; }
+}

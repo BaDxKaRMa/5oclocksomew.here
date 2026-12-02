@@ -1,0 +1,55 @@
+.flap-pack {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  overflow: hidden;
+  perspective: 17rem;
+}
+.flap-leaf {
+  position: absolute;
+  inset-inline: 0;
+  height: 50%;
+  overflow: hidden;
+  backface-visibility: hidden;
+}
+.flap-leaf::before {
+  content: attr(data-glyph);
+  position: absolute;
+  inset-inline: 0;
+  height: 200%;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  padding-bottom: .065em;
+  line-height: 1;
+}
+.flap-out {
+  top: 0;
+  transform-origin: 50% 100%;
+  background: var(--clock-top);
+  animation: flap-release 155ms cubic-bezier(.46,0,.87,.52) var(--flap-delay) both;
+}
+.flap-out::before { top: 0; }
+.flap-back, .flap-in {
+  bottom: 0;
+  background: var(--clock-bottom);
+}
+.flap-back::before, .flap-in::before { bottom: 0; }
+.flap-in {
+  transform-origin: 50% 0%;
+  animation: flap-land 195ms cubic-bezier(.13,.62,.25,1) calc(var(--flap-delay) + 155ms) both;
+}
+.tile::after { z-index: 2; }
+@keyframes flap-release {
+  from { transform: rotateX(0deg); filter: brightness(1); }
+  to { transform: rotateX(-90deg); filter: brightness(.59); }
+}
+@keyframes flap-land {
+  from { transform: rotateX(90deg); filter: brightness(.62); }
+  to { transform: rotateX(0deg); filter: brightness(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .flap-pack { visibility: hidden; }
+}

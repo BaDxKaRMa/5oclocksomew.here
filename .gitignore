@@ -1,0 +1,7 @@
+# The site is authored directly in dist, and scripts contains its time zone data generator.
+!/dist/
+!/scripts/
+.DS_Store
+__pycache__/
+.env
+.env.*

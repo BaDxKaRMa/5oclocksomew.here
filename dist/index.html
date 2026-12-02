@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#103e40">
+  <meta name="description" content="A live countdown to the next place on Earth to reach 5 PM. Follow the clock and catch the next pour.">
+  <title>It’s Five O’Clock Somewhere · 5oclocksomew.here</title>
+  <link rel="icon" href="./assets/cap.svg" type="image/svg+xml">
+  <link rel="preload" href="./assets/fonts/bricolagegrotesque-800.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="stylesheet" href="./site.css">
+  <link rel="preload" href="./assets/coastal-bar.webp" as="image">
+  <link rel="stylesheet" href="./flip-clock.css">
+  <link rel="stylesheet" href="./pour.css">
+  <script type="module" src="./app.mjs"></script>
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18M4.6 7.2c4 2 10.8 2 14.8 0M4.6 16.8c4-2 10.8-2 14.8 0"/></symbol>
+    <symbol id="pin" viewBox="0 0 24 24"><path d="M19.2 9.4c0 5-7.2 11.1-7.2 11.1S4.8 14.4 4.8 9.4a7.2 7.2 0 1 1 14.4 0Z"/><circle cx="12" cy="9.3" r="2.5"/></symbol>
+    <symbol id="sound-off" viewBox="0 0 24 24"><path d="M11.5 5.1 6 9H3v6h3l5.5 3.9zM16 9l5 6m0-6-5 6"/></symbol>
+    <symbol id="sound-on" viewBox="0 0 24 24"><path d="M11.5 5.1 6 9H3v6h3l5.5 3.9zM15 8.4a5 5 0 0 1 0 7.2M18.2 5.7a9 9 0 0 1 0 12.6"/></symbol>
+    <symbol id="pint" viewBox="0 0 24 24"><path d="M5.1 6.9c-1.5-2.9 2-5.2 4-3.5 1.3-2.7 5.2-2.6 6.6-.1 2.9-1.4 5.2 1.3 3.1 3.6l-2 13.2c-.1.8-.6 1.2-1.4 1.2H8.6c-.8 0-1.3-.4-1.4-1.2zM5.1 6.9h4v2.9a1.4 1.4 0 0 0 2.8 0V6.9h6.9M9.6 13.5l.6 4.5"/></symbol>
+    <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6.5v6l3.8 2.2"/></symbol>
+    <symbol id="chevron" viewBox="0 0 24 24"><path d="m8 10 4 4 4-4"/></symbol>
+    <symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.8 9.3a2.3 2.3 0 1 1 3.4 2.2c-.9.4-1.2 1-1.2 2M12 16.7h.01"/></symbol>
+    <symbol id="sun" viewBox="0 0 24 24"><path d="M2 15h20M4 18h16M8 21h8M5.5 15a6.5 6.5 0 0 1 13 0M12 2v3M3.3 6l2 2m15.4-2-2 2"/></symbol>
+    <symbol id="compass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m16.5 7.5-2.8 6.2-6.2 2.8 2.8-6.2zM10.3 10.3l3.4 3.4"/></symbol>
+  </svg>
+  <header class="masthead">
+    <div class="shell masthead-inner">
+      <div class="brand"><img src="./assets/cap.svg" width="44" height="44" alt=""><span>5oclocksomew<span class="domain-ending">.here</span></span></div>
+      <nav aria-label="Clock controls">
+        <button id="how" type="button" class="how"><svg class="icon"><use href="#help"/></svg><span>How it works</span></button>
+        <button id="sound" type="button" class="sound" aria-label="Celebration sound" aria-pressed="false"><svg class="icon"><use id="volume-icon" href="#sound-off"/></svg><span id="sound-text">Sound off</span></button>
+      </nav>
+    </div>
+  </header>
+  <main>
+    <section class="hero shell" aria-labelledby="page-title">
+      <div class="tracker">
+        <div class="live-label"><i></i><span id="clock-label">Live world clock</span></div>
+        <h1 id="page-title">It’s five o’clock<br>somewhere.</h1>
+        <div class="destination"><svg class="icon"><use href="#pin"/></svg><span><span id="place-lead">Next pour in</span> <button id="place" class="place" type="button" disabled>…</button></span></div>
+        <div class="countdown" role="timer" aria-live="off" aria-label="Time until the next 5 PM">
+          <div class="time-unit" aria-hidden="true"><div class="tile-pair"><b class="tile">–</b><b class="tile">–</b></div><span>Minutes</span></div>
+          <div class="colon" aria-hidden="true"><i></i><i></i></div>
+          <div class="time-unit" aria-hidden="true"><div class="tile-pair"><b class="tile">–</b><b class="tile">–</b></div><span>Seconds</span></div>
+        </div>
+        <div id="now-time" class="now-time" hidden><svg class="icon" aria-hidden="true"><use href="#sun"/></svg><span>5:00 <small>PM</small></span></div>
+        <button id="preview" type="button" class="preview"><svg class="icon"><use href="#pint"/></svg><span id="preview-label">Preview the pour</span></button>
+        <noscript><p>Enable JavaScript to start the live countdown.</p></noscript>
+        <p class="notice" id="notice" role="status" hidden></p>
+      </div>
+      <figure class="postcard" aria-label="Golden hour postcard">
+        <img class="postcard-art" src="./assets/golden-hour.webp" alt="An amber pint on a seaside counter at sunset, framed by palm fronds." width="1448" height="1086" fetchpriority="high">
+        <button type="button" class="postcard-play" id="postcard-play" aria-haspopup="dialog" aria-label="Step into the postcard" title="Step into the postcard">
+          <span class="postcard-play-mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 4.8c0-.7.7-1.1 1.3-.7l11.1 7.2a.9.9 0 0 1 0 1.4L9.3 20c-.6.4-1.3 0-1.3-.7z"/></svg></span>
+        </button>
+        <figcaption><span class="inscription">Greetings from Somewhere!</span><span class="postmark" aria-hidden="true"><svg viewBox="0 0 82 36"><g fill="none" stroke="currentColor" stroke-width="1.6"><path d="M0 8C13 0 22 17 36 8s23 8 39 0M0 15c13-8 22 9 36 0s23 8 39 0M0 22c13-8 22 9 36 0s23 8 39 0M0 29c13-8 22 9 36 0s23 8 39 0"/></g></svg><span class="seal"><small>LOCAL TIME</small><b>5:00</b><small>P.M.</small></span></span></figcaption>
+      </figure>
+    </section>
+    <section class="schedule" aria-labelledby="schedule-title">
+      <div class="shell">
+        <div class="schedule-head"><h2 id="schedule-title"><svg class="icon"><use href="#globe"/></svg>Next on tap</h2><span class="local-note"><svg class="icon"><use href="#clock"/></svg><span id="local-note">Your local time</span></span></div>
+        <div id="upcoming" class="upcoming"></div>
+      </div>
+    </section>
+  </main>
+  <dialog id="details" aria-labelledby="dialog-title">
+    <button id="close-dialog" class="close" type="button" aria-label="Close details">×</button>
+    <header class="details-head">
+      <div><h2 id="dialog-title"></h2><p id="dialog-country" hidden></p></div>
+      <div id="dialog-pour-time" hidden><span>Local pour</span><strong>5:00 <small>PM</small></strong></div>
+    </header>
+    <div id="dialog-arrival" hidden><span>Your time</span><time></time></div>
+    <div id="dialog-content" class="dialog-content" role="region"></div>
+  </dialog>
+</body>
+</html>
