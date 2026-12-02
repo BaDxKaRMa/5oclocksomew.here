@@ -1,0 +1,17 @@
+{
+  "id": "./",
+  "name": "It’s Five O’Clock Somewhere",
+  "short_name": "Five O’Clock",
+  "description": "Count down to the next place in the world to reach 5 PM and catch the pour.",
+  "lang": "en",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#103e40",
+  "theme_color": "#103e40",
+  "icons": [
+    { "src": "./assets/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "./assets/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "./assets/icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

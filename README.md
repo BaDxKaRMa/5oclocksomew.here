@@ -2,21 +2,30 @@
 
 **5oclocksomew.here**
 
-A buildless website that counts down to the next place in the world to reach 5 PM. At 5:00, the postcard opens onto a seaside bar. Waves roll in and gulls call as a can cracks open and a pint fills. The city stays on screen for the full minute. At 5:01, the glass tips, the surf fades, and the next countdown appears. Opening the page midway through the minute joins the current round.
+A buildless website that counts down to the next place in the world to reach 5 PM. At 5:00, **Join the pour** opens the postcard onto a seaside bar. Waves roll in and gulls call as a can cracks open and a pint fills. The round is open for the full minute. At 5:01, the glass tips, the surf fades, and the next countdown appears. Turn on **Watch mode** to open live rounds automatically while the page is visible.
 
 ## Run locally
 
 From this folder, run:
 
 ```sh
+npm run prepare:offline
 python3 -m http.server 5170 --bind 127.0.0.1 --directory dist
 ```
 
-Open [the local site](http://127.0.0.1:5170/). Sound is on by default. Click the postcard or **Preview the pour** to hear the beach, can crack, pour, and last sip in about 13 seconds. If your browser pauses audio on a first visit during a live round, tap the beach to start listening. Either sound button mutes the site and remembers your choice for future visits. Reduced-motion mode uses a short dissolve. Close the scene with the × button or Escape. During a live round, **Join the pour** returns to the bar. Tap a destination on the clock page to see which places reach 5 PM together.
+Open [the local site](http://127.0.0.1:5170/). Sound is on by default. Click the postcard or **Preview the pour** to hear the beach, can crack, pour, and last sip in about 13 seconds. If your browser pauses audio during Watch mode, tap the beach to start listening. The site remembers your sound and Watch mode choices. Reduced-motion mode uses a short dissolve. Close the scene with the × button or Escape. Tap a destination to see which places reach 5 PM together. **Next on tap** shows times in your own time zone and labels arrivals after local midnight.
+
+## Install and use offline
+
+Open **How it works** for the install option or use your browser’s install menu. On iPhone or iPad, choose **Add to Home Screen** from Safari’s Share menu and turn on **Open as Web App** if shown.
+
+After **Ready to use offline** appears in **How it works**, the clock, schedule, postcard and live or preview pours can work without a connection. Offline mode uses the device clock, the bundled time-zone rules, and the lighter audio recordings. Watch mode opens live rounds while the app is visible. When an update is ready, close all Five O’Clock tabs and windows before reopening the app.
+
+The clock can also run directly from the static files. `npm run prepare:offline` uses Node.js 24 or later to fingerprint the offline assets. Run it again after editing those files to test a new offline release locally.
 
 ## Deployment
 
-Every push to `main` runs the clock tests and opens the site in Chromium and WebKit. The browser checks cover the preview, sound, a failed recording, local-time labels, and the transition through 5:01. Passing builds publish `dist/` to [5oclocksomew.here](https://5oclocksomew.here/). [Deployment history](https://github.com/BaDxKaRMa/5oclocksomew.here/actions/workflows/pages.yml)
+Every push to `main` runs the clock tests, generates the offline release and opens the site in Chromium and WebKit. The browser checks cover previews, slow and failed audio, Watch mode, keyboard focus, local-time labels, short phone layouts, offline launch and cache upgrades. Passing builds publish `dist/` to [5oclocksomew.here](https://5oclocksomew.here/). [Deployment history](https://github.com/BaDxKaRMa/5oclocksomew.here/actions/workflows/pages.yml)
 
 After each deployment and daily at 12:23 UTC, the live-site check verifies HTTPS, the apex and www redirects, JavaScript response types, and the contents of every published file. Every Monday at 12:17 UTC, the timezone check flags a new IANA release or fewer than 90 days of bundled coverage for review. Each check can also run manually from its Actions page. GitHub automatically disables scheduled workflows after 60 days without repository activity. [Live-site checks](https://github.com/BaDxKaRMa/5oclocksomew.here/actions/workflows/site-health.yml) · [Timezone checks](https://github.com/BaDxKaRMa/5oclocksomew.here/actions/workflows/time-zone-data.yml) · [GitHub schedule behavior](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)
 

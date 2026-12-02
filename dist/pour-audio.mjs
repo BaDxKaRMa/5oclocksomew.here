@@ -3,6 +3,7 @@ const pourLiteUrl = new URL('./assets/audio/pour-lite.mp3', import.meta.url);
 const sipUrl = new URL('./assets/audio/sip.mp3', import.meta.url);
 const beachUrl = new URL('./assets/audio/beach.mp3', import.meta.url);
 const beachLiteUrl = new URL('./assets/audio/beach-lite.mp3', import.meta.url);
+const MAX_POUR_DELAY_MS = 350;
 
 export function createPourAudio(onStateChange) {
   let context;
@@ -132,11 +133,14 @@ export function createPourAudio(onStateChange) {
     try {
       const buffer = await cueRecording(requested.url);
       if (!enabled || cue !== requested || cueVoice || context.state !== 'running') return;
-      const age = (performance.now() - requested.startedAt) / 1000;
+      const now = performance.now();
+      if (requested.url === pourUrl && !requested.played && now - requested.requestedAt > MAX_POUR_DELAY_MS) return;
+      const age = (now - requested.startedAt) / 1000;
       if (age >= buffer.duration) return;
       cueVoice = startVoice(buffer, age, false, 0.002, voice => {
         if (cueVoice === voice) cueVoice = undefined;
       });
+      requested.played = true;
     } catch {
       // A missed cue leaves the other recordings and the animation available.
     }
@@ -144,8 +148,19 @@ export function createPourAudio(onStateChange) {
 
   function play(url, elapsedMs = 0) {
     stopCueVoice();
-    cue = { url, startedAt: performance.now() - Math.max(0, elapsedMs) };
+    const requestedAt = performance.now();
+    cue = { url, requestedAt, startedAt: requestedAt - Math.max(0, elapsedMs), played: false };
     void startCue();
+  }
+
+  async function preparePour() {
+    if (!context) return false;
+    try {
+      await cueRecording(pourUrl);
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   function syncPlayback() {
@@ -199,6 +214,7 @@ export function createPourAudio(onStateChange) {
     },
     enterBeach,
     leaveBeach,
+    preparePour,
     playPour: elapsedMs => play(pourUrl, elapsedMs),
     playDrain: elapsedMs => play(sipUrl, elapsedMs),
     stop,

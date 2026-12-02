@@ -3,7 +3,8 @@ import { createPourAudio } from './pour-audio.mjs';
 import { createPostcardTravel, TRAVEL_MS } from './postcard-travel.mjs';
 
 const POUR_MS = 5600;
-const PREVIEW_HOLD_END = TRAVEL_MS + 8500;
+const PREVIEW_POUR_AND_HOLD_MS = 8500;
+const PREVIEW_AUDIO_WAIT_MS = 2500;
 const DRAIN_MS = 1900;
 
 function createScene(event, preview) {
@@ -114,9 +115,9 @@ export function createPour({ onSoundChange } = {}) {
     current.scene.close();
     current.scene.remove();
     document.documentElement.classList.remove('pour-open');
-    // A new round can replace the original “Next on tap” button.
-    if (current.opener && !current.opener.isConnected && document.activeElement === document.body) {
-      document.getElementById('place')?.focus();
+    if (current.opener && document.activeElement === document.body) {
+      const opener = current.opener.isConnected ? current.opener : document.getElementById('place');
+      opener?.focus();
     }
     current = undefined;
   }
@@ -142,7 +143,7 @@ export function createPour({ onSoundChange } = {}) {
     exitTimer = setTimeout(returnToClock, DRAIN_MS);
   }
 
-  function beginPour(age) {
+  function beginPour(age, playCue = true) {
     const { scene } = current;
     current.phaseStartedAt = Date.now() - age;
     if (age >= POUR_MS) {
@@ -156,11 +157,43 @@ export function createPour({ onSoundChange } = {}) {
         .filter((animation) => 'animationName' in animation)
         .forEach((animation) => { animation.currentTime = age; });
     }
-    audio.playPour(age);
+    if (playCue) audio.playPour(age);
     phaseTimer = setTimeout(() => { scene.dataset.phase = 'hold'; }, POUR_MS - age);
   }
 
-  function show({ event, preview = false, elapsedMs = 0, onCovered }) {
+  function startPreview() {
+    const preview = current;
+    const arrival = performance.now() + TRAVEL_MS;
+    const canStart = () => current === preview && preview.preview && !preview.leaving;
+    function start(ready) {
+      if (!canStart()) return;
+      beginPour(0, ready);
+      exitTimer = setTimeout(() => finish(preview.event.at), PREVIEW_POUR_AND_HOLD_MS);
+    }
+    if (!soundOn) {
+      phaseTimer = setTimeout(() => start(true), TRAVEL_MS);
+      return;
+    }
+    phaseTimer = setTimeout(() => start(false), TRAVEL_MS + PREVIEW_AUDIO_WAIT_MS);
+    audio.preparePour().then(ready => {
+      if (!canStart() || preview.scene.dataset.phase !== 'arrival') return;
+      clearTimeout(phaseTimer);
+      phaseTimer = setTimeout(() => start(ready), Math.max(0, arrival - performance.now()));
+    });
+  }
+
+  function startLive(age) {
+    const wait = TRAVEL_MS - age;
+    if (wait > 0) phaseTimer = setTimeout(() => beginPour(0), wait);
+    else beginPour(-wait);
+  }
+
+  function unlockOnInteraction(event) {
+    if (!event.isTrusted || event.key === 'Escape' || event.target.closest('.scene-sound, .scene-close')) return;
+    activateSound();
+  }
+
+  function show({ event, preview = false, elapsedMs = 0, onCovered, opener = document.activeElement }) {
     const age = preview ? 0 : Math.max(0, elapsedMs);
     if (!preview && age >= 60000) return;
 
@@ -189,10 +222,13 @@ export function createPour({ onSoundChange } = {}) {
           current.scene.querySelector('.scene-intro').textContent = 'It’s five o’clock in';
           beginPour(0);
         }, Math.max(remaining, wasLeaving ? TRAVEL_MS : 0));
-      } else if (wasLeaving) {
+      } else if (wasLeaving && phase === 'pour') {
         // Returning to the clock had stopped the pending phase timer and audio.
-        if (phase === 'arrival') phaseTimer = setTimeout(() => beginPour(0), Math.max(0, TRAVEL_MS - age));
-        else if (phase === 'pour') beginPour(Date.now() - current.phaseStartedAt);
+        beginPour(Date.now() - current.phaseStartedAt);
+      }
+      if (phase === 'arrival') {
+        clearTimeout(phaseTimer);
+        startLive(age);
       }
       return;
     }
@@ -200,7 +236,7 @@ export function createPour({ onSoundChange } = {}) {
     dismiss();
     const scene = createScene(event, preview);
     const travel = createPostcardTravel(scene);
-    current = { scene, travel, event, preview, onCovered, covered:false, phaseStartedAt: Date.now(), opener:document.activeElement };
+    current = { scene, travel, event, preview, onCovered, covered: false, phaseStartedAt: Date.now(), opener };
     scene.dataset.phase = 'arrival';
     scene.querySelector('.scene-close').addEventListener('click', returnToClock);
     scene.addEventListener('cancel', (e) => {
@@ -208,6 +244,8 @@ export function createPour({ onSoundChange } = {}) {
       returnToClock();
     });
     scene.querySelector('.scene-sound').addEventListener('click', () => setSound(!soundOn));
+    scene.addEventListener('click', unlockOnInteraction, true);
+    scene.addEventListener('keydown', unlockOnInteraction, true);
     syncSoundButton();
     document.body.append(scene);
     document.documentElement.classList.add('pour-open');
@@ -216,12 +254,13 @@ export function createPour({ onSoundChange } = {}) {
     activateSound();
     travel.enter(covered);
 
-    // The can opens as the camera lands. Late arrivals join the actual round.
-    const wait = TRAVEL_MS - age;
-    if (wait > 0) phaseTimer = setTimeout(() => beginPour(0), wait);
-    else beginPour(-wait);
-    if (preview) exitTimer = setTimeout(() => finish(event.at), PREVIEW_HOLD_END);
+    if (preview) startPreview();
+    else startLive(age);
   }
 
-  return { show, finish, dismiss, setSound, activateSound, get soundEnabled() { return soundOn; } };
+  function isPreviewing(at) {
+    return current?.preview && !current.leaving && current.event.at === at;
+  }
+
+  return { show, finish, dismiss, setSound, activateSound, isPreviewing, get soundEnabled() { return soundOn; } };
 }

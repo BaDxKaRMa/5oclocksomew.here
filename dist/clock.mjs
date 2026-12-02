@@ -116,6 +116,7 @@ export function formatLocalTime(at, zone) {
 export function createVisitorTimeFormatter(timeZone = new Intl.DateTimeFormat().resolvedOptions().timeZone) {
   let browserTime;
   let browserDate;
+  let browserDay;
   return function formatArrival(value) {
     const at = new Date(value).getTime();
     const offset = bundledOffset(timeZone, at);
@@ -123,11 +124,14 @@ export function createVisitorTimeFormatter(timeZone = new Intl.DateTimeFormat().
       // Device rules cover UTC, fixed offsets and dates outside our snapshot.
       browserTime ??= new Intl.DateTimeFormat('en-US', { ...clockOptions, timeZone });
       browserDate ??= new Intl.DateTimeFormat('en-US', { ...calendarOptions, timeZone, timeZoneName: 'short' });
+      browserDay ??= new Intl.DateTimeFormat('en-US', { year: 'numeric', month: 'numeric', day: 'numeric', timeZone });
       const parts = browserDate.formatToParts(at);
+      const [month, day, year] = browserDay.formatToParts(at).filter(part => part.type !== 'literal').map(part => Number(part.value));
       return {
         time: browserTime.format(at),
         dateTime: parts.map(part => part.value).join(''),
         zoneLabel: parts.find(part => part.type === 'timeZoneName').value,
+        day: Date.UTC(year, month - 1, day) / DAY,
       };
     }
 
@@ -136,6 +140,6 @@ export function createVisitorTimeFormatter(timeZone = new Intl.DateTimeFormat().
     const hours = String(Math.floor(absolute / 60)).padStart(2, '0');
     const minutes = String(absolute % 60).padStart(2, '0');
     const zoneLabel = offset === 0 ? 'UTC' : `UTC${offset < 0 ? '−' : '+'}${hours}:${minutes}`;
-    return { time: localTimeDisplay.format(shifted), dateTime: `${localDateDisplay.format(shifted)} ${zoneLabel}`, zoneLabel };
+    return { time: localTimeDisplay.format(shifted), dateTime: `${localDateDisplay.format(shifted)} ${zoneLabel}`, zoneLabel, day: Math.floor(shifted / DAY) };
   };
 }

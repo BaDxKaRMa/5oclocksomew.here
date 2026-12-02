@@ -80,8 +80,8 @@ dialog.pour-scene {
 .scene-mode i { width:.46rem; height:.46rem; background:#a84320; border-radius:50%; }
 #scene-title { margin:0; font-family:var(--display); font-weight:800; letter-spacing:-.067em; }
 #scene-title:focus { outline:0; }
-.scene-intro { display:block; font-size:clamp(1.55rem,3.8vw,4.3rem); line-height:1.1; letter-spacing:-.06em; }
-.scene-city { display:block; margin-top:.16em; font-size:clamp(3.4rem,min(8vw,12vh),9rem); line-height:.89; letter-spacing:-.06em; overflow-wrap:anywhere; text-wrap:balance; }
+.scene-intro { display:block; font-size:clamp(1.55rem,3.8vw,4.3rem); line-height:1.1; letter-spacing:-.035em; word-spacing:.025em; }
+.scene-city { display:block; margin-top:.16em; font-size:clamp(3.4rem,min(8vw,12vh),9rem); line-height:.92; letter-spacing:-.045em; overflow-wrap:anywhere; text-wrap:balance; }
 .scene-place { gap:.45rem; margin:1.3rem 0 0; font-size:clamp(1rem,1.6vw,1.45rem); font-weight:700; }
 .scene-place .icon { width:1.1em; height:1.1em; }
 .scene-artwork {
@@ -113,12 +113,17 @@ dialog.pour-scene {
     border-radius:.4rem; text-align:center; font-size:.85rem;
   }
 }
-@media (max-height:33rem) and (min-aspect-ratio: 1/1) {
+@media (max-height:33rem) and (min-aspect-ratio: 9/10) {
+  .scene-frame { min-height:0; }
   .scene-bar { top:.65rem; }
   .scene-brand img { width:1.9rem; height:1.9rem; }
-  .scene-mode { margin-bottom:.6rem; }
-  .scene-copy { top:48%; }
-  .scene-artwork { height:84%; right:0; }
+  .scene-mode { margin-bottom:.5rem; }
+  .scene-copy { top:max(3.75rem,20%); left:5.5%; width:43%; transform:none; }
+  .scene-intro { font-size:clamp(1rem,min(3.6vw,6.2dvh),2.4rem); }
+  .scene-city { font-size:clamp(1.6rem,min(6.4vw,10dvh),4.7rem); }
+  .scene-place { margin:.55rem 0 0; font-size:.95rem; }
+  .scene-artwork { height:76%; right:0; bottom:3%; }
+  .scene-audio-notice { top:3.6rem; margin:0; padding:.35rem .55rem; font-size:.8rem; }
 }
 @media (max-width:23rem) {
   .scene-sound { width:2.7rem; padding:0; }

@@ -1,6 +1,7 @@
 # The site is authored directly in dist, and scripts contains its time zone data generator.
 !/dist/
 !/scripts/
+/dist/sw.js
 .DS_Store
 __pycache__/
 .env

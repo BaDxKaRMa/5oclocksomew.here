@@ -1,5 +1,7 @@
 import { test, expect } from '@playwright/test';
 
+test.use({ serviceWorkers: 'block' });
+
 // Keep browser timers, gestures, downloads, decoding and playback real. Only
 // the wall clock changes so a test can visit either side of the same 5 PM.
 const beforeFive = new Date('2026-12-02T15:59:50Z');
@@ -11,10 +13,12 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     const playing = new Set();
     const start = AudioBufferSourceNode.prototype.start;
+    window.cueOffsets = [];
     AudioBufferSourceNode.prototype.start = function (...args) {
       const result = start.apply(this, args);
       window.sceneAudioContext = this.context;
       playing.add(this);
+      if (!this.loop) window.cueOffsets.push(args[1]);
       this.addEventListener('ended', () => playing.delete(this), { once: true });
       return result;
     };
@@ -66,8 +70,9 @@ test('resuming interrupted audio on a full glass plays only the waves', async ({
   await page.waitForFunction(() => window.playingAudio().surf && !window.playingAudio().cue);
 });
 
-test('five interrupts the details, drains at 5:01 and restores keyboard focus', async ({ page }) => {
+test('Watch mode opens at five, drains at 5:01 and restores keyboard focus', async ({ page }) => {
   await page.goto('/');
+  await page.getByRole('button', { name: 'Watch mode' }).click();
   const arrival = page.locator('#upcoming button').first();
   await arrival.focus();
   await page.keyboard.press('Enter');
@@ -85,6 +90,122 @@ test('five interrupts the details, drains at 5:01 and restores keyboard focus', 
   await expect(page.locator('.countdown')).toBeVisible();
   await expect(page.locator('#place')).toBeFocused();
   await page.waitForFunction(() => !window.playingAudio().surf && !window.playingAudio().cue);
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Watch mode' })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('the clock leaves details open by default and retains focus when an arrival moves', async ({ page }) => {
+  await page.goto('/');
+  const watch = page.getByRole('button', { name: 'Watch mode' });
+  await expect(watch).toHaveAttribute('aria-pressed', 'false');
+  const moved = page.locator('#upcoming button').filter({ hasText: 'Praia' });
+  await moved.focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#details')).toBeVisible();
+  await page.clock.setFixedTime(five);
+  await expect(page.getByRole('button', { name: 'Join the pour' })).toHaveCount(1);
+  await expect(page.locator('#details')).toBeVisible();
+  await expect(page.locator('.pour-scene')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(moved).toBeFocused();
+  await expect(page.locator('#upcoming button').nth(1)).toContainText('Praia');
+  await page.clock.setFixedTime(fiveOhOne);
+  await expect(page.locator('#upcoming button').first()).toContainText('Praia');
+  await expect(moved).toBeFocused();
+  await page.clock.setFixedTime(new Date('2026-12-02T17:01:00.250Z'));
+  await expect(page.locator('#place')).toHaveText('Praia, Cape Verde');
+  await expect(page.locator('#place')).toBeFocused();
+});
+
+test('a slow first preview starts the opening cue from the beginning', async ({ page }) => {
+  await page.route(/\/assets\/audio\/pour(-lite)?\.mp3$/, async route => {
+    await new Promise(resolve => setTimeout(resolve, 2200));
+    await route.continue();
+  });
+  await page.goto('/');
+  await page.locator('#preview').click();
+  await page.waitForFunction(() => window.cueOffsets.length === 1);
+  expect(await page.evaluate(() => window.cueOffsets[0])).toBeLessThan(0.05);
+  await expect(page.locator('.pour-scene')).toHaveAttribute('data-phase', 'pour');
+});
+
+test('the preview continues when both pour recordings fail', async ({ page }) => {
+  await page.route(/\/assets\/audio\/pour(-lite)?\.mp3$/, route => route.abort());
+  await page.goto('/');
+  await page.locator('#preview').click();
+  await expect(page.locator('.pour-scene')).toHaveAttribute('data-phase', 'pour');
+  await page.waitForFunction(() => window.playingAudio().surf);
+  expect(await page.evaluate(() => window.playingAudio().cue)).toBe(false);
+});
+
+test('a preview in progress joins the live round without a late opening cue', async ({ page }) => {
+  await page.route(/\/assets\/audio\/pour(-lite)?\.mp3$/, async route => {
+    await new Promise(resolve => setTimeout(resolve, 3200));
+    await route.continue();
+  });
+  await page.goto('/');
+  await page.locator('#preview').click();
+  await expect(page.locator('.pour-scene')).toHaveAttribute('data-phase', 'arrival');
+  await page.clock.setFixedTime(five);
+  await expect(page.locator('#scene-mode')).toHaveText('Live now');
+  await expect(page.locator('.pour-scene')).toHaveAttribute('data-phase', 'pour');
+  await expect(page.locator('.pour-scene')).toHaveAttribute('data-phase', 'hold');
+  expect(await page.evaluate(() => window.cueOffsets)).toEqual([]);
+});
+
+test('the clock fits a very narrow display and keeps the preview visible in landscape', async ({ page }) => {
+  await page.setViewportSize({ width: 280, height: 500 });
+  await page.goto('/');
+  await page.evaluate(() => document.fonts.ready);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(280);
+  await page.setViewportSize({ width: 568, height: 320 });
+  await expect(page.locator('#preview')).toBeInViewport({ ratio: 1 });
+});
+
+test('a short landscape viewport fits the full scene and its long destination', async ({ page }) => {
+  await page.setViewportSize({ width: 568, height: 320 });
+  await page.clock.setFixedTime(new Date('2026-12-02T19:00:28Z'));
+  await page.goto('/');
+  await page.locator('#preview').click();
+  await expect(page.locator('.pour-scene')).toHaveAttribute('data-phase', 'hold');
+  await expect(page.locator('.scene-city')).toHaveText('Fernando de Noronha');
+  await page.evaluate(() => document.fonts.ready);
+  const layout = await page.evaluate(() => {
+    const bounds = selector => document.querySelector(selector).getBoundingClientRect();
+    return {
+      headerBottom: bounds('.scene-bar').bottom,
+      titleTop: bounds('.scene-copy').top,
+      sceneBottom: Math.max(...['.scene-copy', '.pa-vessel', '.pa-can'].map(selector => bounds(selector).bottom)),
+      height: innerHeight,
+    };
+  });
+  expect(layout.titleTop).toBeGreaterThan(layout.headerBottom);
+  expect(layout.sceneBottom).toBeLessThanOrEqual(layout.height);
+});
+
+test('Escape reverses the standard postcard transition and returns focus', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/');
+  const postcard = page.locator('#postcard-play');
+  await postcard.click();
+  await expect(page.locator('.travel-sheet')).toBeAttached();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.pour-scene')).toHaveCount(0);
+  await expect(postcard).toBeFocused();
+});
+
+test.describe('visitor time in New York', () => {
+  test.use({ timezoneId: 'America/New_York' });
+  test('the schedule distinguishes the repeated hour and identifies tomorrow', async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-11-01T03:59:50Z'));
+    await page.goto('/');
+    const times = page.locator('#upcoming time');
+    await expect(times.nth(0)).toHaveText('1:00 AMTomorrow · UTC−04:00');
+    await expect(times.nth(1)).toHaveText('1:00 AMTomorrow · UTC−05:00');
+    await page.clock.setFixedTime(new Date('2026-12-03T02:59:50Z'));
+    await page.reload();
+    await expect(times.last()).toHaveText('12:00 AMTomorrow');
+  });
 });
 
 test.describe('visitor time in Havana', () => {
@@ -103,6 +224,7 @@ test('the sound hint clears the heading and glass on a short phone', async ({ pa
   await page.setViewportSize({ width: 320, height: 568 });
   await page.clock.setFixedTime(new Date('2026-12-02T16:00:28Z'));
   await page.goto('/');
+  await page.getByRole('button', { name: 'Join the pour' }).click();
   await expect(page.locator('.pour-scene')).toHaveAttribute('data-phase', 'hold');
   const layout = await page.locator('.scene-audio-notice').evaluate(notice => {
     // Exercise the blocked-autoplay layout even if this browser permits audio.
