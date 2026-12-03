@@ -70,9 +70,8 @@ test('resuming interrupted audio on a full glass plays only the waves', async ({
   await page.waitForFunction(() => window.playingAudio().surf && !window.playingAudio().cue);
 });
 
-test('Watch mode opens at five, drains at 5:01 and restores keyboard focus', async ({ page }) => {
+test('the live round opens at five, drains at 5:01 and restores keyboard focus', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Watch mode' }).click();
   const arrival = page.locator('#upcoming button').first();
   await arrival.focus();
   await page.keyboard.press('Enter');
@@ -83,6 +82,9 @@ test('Watch mode opens at five, drains at 5:01 and restores keyboard focus', asy
   await expect(scene.locator('#scene-mode')).toHaveText('Live now');
   await expect(page.locator('.countdown')).toBeHidden();
   await expect(scene).toHaveAttribute('data-phase', 'hold');
+  // An ordinary in-scene gesture must still unlock audio after auto-opening.
+  await scene.locator('.scene-city').click();
+  await page.waitForFunction(() => window.playingAudio().surf);
   await page.clock.setFixedTime(fiveOhOne);
   await expect(scene).toHaveAttribute('data-phase', 'drain');
   await page.waitForFunction(() => window.playingAudio().cue);
@@ -90,23 +92,64 @@ test('Watch mode opens at five, drains at 5:01 and restores keyboard focus', asy
   await expect(page.locator('.countdown')).toBeVisible();
   await expect(page.locator('#place')).toBeFocused();
   await page.waitForFunction(() => !window.playingAudio().surf && !window.playingAudio().cue);
-  await page.reload();
-  await expect(page.getByRole('button', { name: 'Watch mode' })).toHaveAttribute('aria-pressed', 'true');
 });
 
-test('the clock leaves details open by default and retains focus when an arrival moves', async ({ page }) => {
+test('a fresh visitor gets the animated transition without clicking', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/');
-  const watch = page.getByRole('button', { name: 'Watch mode' });
-  await expect(watch).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('.pour-scene')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Watch mode' })).toHaveCount(0);
+  await page.clock.setFixedTime(five);
+  await expect(page.locator('.travel-sheet')).toBeAttached();
+  await expect(page.locator('#scene-mode')).toHaveText('Live now');
+  await expect(page.locator('.pour-scene')).toHaveAttribute('data-phase', 'pour');
+});
+
+test('a previously disabled Watch setting does not gate a live round', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('5oclock.watch', 'off'));
+  await page.clock.setFixedTime(new Date('2026-12-02T16:00:28Z'));
+  await page.goto('/');
+  const scene = page.locator('.pour-scene');
+  await expect(scene).toHaveAttribute('data-phase', 'hold');
+  await page.keyboard.press('Escape');
+  await expect(scene).toHaveCount(0);
+  await page.evaluate(() => window.dispatchEvent(new Event('pageshow')));
+  await expect(page.getByRole('button', { name: 'Join the pour' })).toBeVisible();
+  await expect(scene).toHaveCount(0);
+  await page.getByRole('button', { name: 'Join the pour' }).click();
+  await expect(scene.locator('#scene-mode')).toHaveText('Live now');
+});
+
+test('a hidden page catches up when it becomes visible during the live minute', async ({ page }) => {
+  await page.addInitScript(() => {
+    let hidden = false;
+    Object.defineProperty(document, 'hidden', { get: () => hidden });
+    window.setTestVisibility = value => {
+      hidden = value;
+      document.dispatchEvent(new Event('visibilitychange'));
+    };
+  });
+  await page.goto('/');
+  await page.evaluate(() => window.setTestVisibility(true));
+  await page.clock.setFixedTime(new Date('2026-12-02T16:00:28Z'));
+  await page.evaluate(() => window.dispatchEvent(new Event('pageshow')));
+  await expect(page.locator('.pour-scene')).toHaveCount(0);
+  await page.evaluate(() => window.setTestVisibility(false));
+  await expect(page.locator('#scene-mode')).toHaveText('Live now');
+  await expect(page.locator('.pour-scene')).toHaveAttribute('data-phase', 'hold');
+});
+
+test('the clock retains keyboard focus when an arrival moves', async ({ page }) => {
+  await page.goto('/');
   const moved = page.locator('#upcoming button').filter({ hasText: 'Praia' });
   await moved.focus();
   await page.keyboard.press('Enter');
   await expect(page.locator('#details')).toBeVisible();
   await page.clock.setFixedTime(five);
-  await expect(page.getByRole('button', { name: 'Join the pour' })).toHaveCount(1);
-  await expect(page.locator('#details')).toBeVisible();
-  await expect(page.locator('.pour-scene')).toHaveCount(0);
+  await expect(page.locator('#scene-mode')).toHaveText('Live now');
+  await expect(page.locator('#details')).toBeHidden();
   await page.keyboard.press('Escape');
+  await expect(page.locator('.pour-scene')).toHaveCount(0);
   await expect(moved).toBeFocused();
   await expect(page.locator('#upcoming button').nth(1)).toContainText('Praia');
   await page.clock.setFixedTime(fiveOhOne);
@@ -173,7 +216,6 @@ test('a short landscape viewport fits the full scene and its long destination', 
   await page.setViewportSize({ width: 568, height: 320 });
   await page.clock.setFixedTime(new Date('2026-12-02T19:00:28Z'));
   await page.goto('/');
-  await page.locator('#preview').click();
   await expect(page.locator('.pour-scene')).toHaveAttribute('data-phase', 'hold');
   await expect(page.locator('.scene-city')).toHaveText('Fernando de Noronha');
   await page.evaluate(() => document.fonts.ready);
@@ -231,7 +273,6 @@ test('the sound hint clears the heading and glass on a short phone', async ({ pa
   await page.setViewportSize({ width: 320, height: 568 });
   await page.clock.setFixedTime(new Date('2026-12-02T16:00:28Z'));
   await page.goto('/');
-  await page.getByRole('button', { name: 'Join the pour' }).click();
   await expect(page.locator('.pour-scene')).toHaveAttribute('data-phase', 'hold');
   const layout = await page.locator('.scene-audio-notice').evaluate(notice => {
     // Exercise the blocked-autoplay layout even if this browser permits audio.

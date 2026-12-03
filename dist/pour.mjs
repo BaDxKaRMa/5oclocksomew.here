@@ -258,9 +258,5 @@ export function createPour({ onSoundChange } = {}) {
     else startLive(age);
   }
 
-  function isPreviewing(at) {
-    return current?.preview && !current.leaving && current.event.at === at;
-  }
-
-  return { show, finish, dismiss, setSound, activateSound, isPreviewing, get soundEnabled() { return soundOn; } };
+  return { show, finish, dismiss, setSound, get soundEnabled() { return soundOn; } };
 }

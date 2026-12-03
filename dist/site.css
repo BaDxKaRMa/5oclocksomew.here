@@ -25,7 +25,6 @@ main { flex:1; display:flex; flex-direction:column; }
 ::selection { color:#153b39; background:#ffd186; }
 button { font:inherit; color:inherit; cursor:pointer; }
 button:focus-visible, a:focus-visible { outline:3px solid var(--focus); outline-offset:4px; }
-.sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
 .symbols { display:none; }
 .icon { display:inline-block; flex:none; width:1.25rem; height:1.25rem; fill:none; stroke:currentColor; stroke-width:1.75; stroke-linecap:round; stroke-linejoin:round; vertical-align:middle; }
 .shell { width:min(100% - clamp(2.5rem,10vw,10rem),75rem); margin-inline:auto; }
@@ -88,11 +87,6 @@ h1 { font-family:var(--display); font-size:clamp(3.45rem,5.95vw,5.75rem); font-w
 .preview:hover { background:#ffc28b; }
 .preview:active { transform:translateY(1px); box-shadow:0 1px 0 #925f3b; }
 .tracker-actions { display:flex; flex-wrap:wrap; align-items:center; gap:.55rem 1.15rem; }
-.watch { display:inline-flex; align-items:center; gap:.45rem; min-height:2.75rem; padding:0; border:0; border-radius:.2rem; background:none; color:var(--muted); font-size:.82rem; font-weight:700; white-space:nowrap; }
-.watch:hover, .watch[aria-pressed="true"] { color:var(--ink); }
-.watch-switch { display:flex; align-items:center; width:1.55rem; height:.95rem; padding:.13rem; border:1px solid currentColor; border-radius:1rem; }
-.watch-switch::after { content:""; width:.51rem; height:.51rem; border-radius:50%; background:currentColor; }
-.watch[aria-pressed="true"] .watch-switch { justify-content:flex-end; color:#173735; background:var(--amber); border-color:var(--amber); }
 .notice { font-size:.9rem; margin:.8rem 0 0; max-width:32em; }
 .postcard { position:relative; width:97%; margin:.5rem auto 0; padding:clamp(.62rem,1vw,.95rem); padding-bottom:0; color-scheme:light; background:#fff1cf; transform:rotate(2.4deg); border:1px solid #e0cda5; box-shadow:1px 2px 1px #0b242c66,4px 10px 16px -4px #061c2490; }
 .postcard-art { display:block; width:100%; height:auto; }
@@ -249,7 +243,6 @@ h2 { font:800 clamp(1.55rem,2.2vw,2rem)/1.1 var(--display); letter-spacing:-.055
   .tile { width:3rem; }
   .tracker-actions { column-gap:.6rem; }
   .preview { padding-inline:.65rem; gap:.4rem; font-size:.85rem; }
-  .watch { gap:.4rem; font-size:.8rem; }
   .local-note { font-size:.75rem; }
   .inscription { min-width:0; font-size:1rem; white-space:normal; overflow-wrap:anywhere; }
   .postmark { flex:none; width:4.75rem; }
@@ -278,7 +271,6 @@ h2 { font:800 clamp(1.55rem,2.2vw,2rem)/1.1 var(--display); letter-spacing:-.055
   .time-unit > span { font-size:.6rem; }
   .tracker-actions { gap:.25rem .55rem; }
   .preview { min-height:2.45rem; padding:.38rem .65rem; font-size:.8rem; }
-  .watch { min-height:2.45rem; font-size:.75rem; }
   .postcard { width:96%; }
   figcaption { min-height:2.65rem; padding-inline:.15rem; }
   .inscription { font-size:.84rem; }

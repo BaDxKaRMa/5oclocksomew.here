@@ -67,7 +67,6 @@ test('the clock and lightweight pour launch offline before any preview has been 
   await offline.keyboard.press('Escape');
   await expect(offline.locator('.pour-scene')).toHaveCount(0);
   await offline.clock.setFixedTime(new Date('2026-12-02T16:00:28Z'));
-  await offline.getByRole('button', { name: 'Join the pour' }).click();
   await expect(offline.locator('#scene-mode')).toHaveText('Live now');
   await expect(offline.locator('.pour-scene')).toHaveAttribute('data-phase', 'hold');
 });

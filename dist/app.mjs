@@ -13,14 +13,8 @@ const showCountdown = createFlipClock(clock);
 const visitorTime = createVisitorTimeFormatter();
 const stampIcons = ['globe', 'sun', 'compass'];
 const upcoming = $('#upcoming');
-const watch = $('#watch');
-const watchKey = '5oclock.watch';
 const installOptions = $('#install-options').content.firstElementChild.cloneNode(true);
 setUpInstall(installOptions);
-let watchOn = false;
-try { watchOn = localStorage.getItem(watchKey) === 'on'; }
-catch { /* The preference still works in this tab. */ }
-watch.setAttribute('aria-pressed', String(watchOn));
 let schedule;
 let tickTimer;
 let localDay;
@@ -153,12 +147,9 @@ function tick(opener) {
   const dayChanged = day !== localDay;
   localDay = day;
   const changed = !previous || previous.event.at !== schedule.event.at || previous.isFive !== schedule.isFive;
-  const openLive = schedule.isFive && (opener || (changed && (watchOn || pour.isPreviewing(schedule.event.at))));
-  const openingLiveRound = changed && previous && openLive;
-  if (changed) {
-    $('#live-announcement').textContent = schedule.isFive && !openLive
-      ? `It’s five o’clock in ${schedule.event.place.city}. Join the pour.` : '';
-  }
+  // Open once per round automatically; an explicit Join can reopen it.
+  const openLive = schedule.isFive && (changed || opener);
+  const openingLiveRound = openLive && changed && previous;
   if (changed && !openingLiveRound) showSchedule();
   else if (!changed && dayChanged) showFollowing();
   if (schedule.isFive) {
@@ -176,7 +167,7 @@ function tick(opener) {
       if (sinceEnd >= 0 && sinceEnd < 2000) pour.finish(previous.event.at);
       else pour.dismiss();
     }
-    if (watchOn && schedule.event.at - now <= 15_000) warmBeachArtwork();
+    if (schedule.event.at - now <= 15_000) warmBeachArtwork();
     showCountdown(Math.ceil((schedule.event.at - now) / 1000), schedule.event.place.city);
   }
   tickTimer = setTimeout(tick, 1000 - Date.now() % 1000);
@@ -185,7 +176,7 @@ function tick(opener) {
 $('#how').addEventListener('click', ({ currentTarget }) => openDetails('How the clock works', [
   paragraph('Somewhere around the world, the workday is wrapping up. This clock counts down to the next time a place reaches exactly 5:00 PM.'),
   paragraph('Tap a destination to see which places share the moment. “Next on tap” shows the following three pours in your local time, including half-hour and quarter-hour time zones.'),
-  paragraph('Choose “Join the pour” during the 5:00 minute or turn on Watch mode to open the beach automatically while this page is visible. Try “Preview the pour” any time between rounds.'),
+  paragraph('The beach opens automatically at 5:00 when the page is visible. If you close it, choose “Join the pour” to return before 5:01. Try “Preview the pour” any time between rounds.'),
   installOptions,
 ], undefined, currentTarget));
 $('#close-dialog').addEventListener('click', () => dialog.close());
@@ -215,16 +206,6 @@ for (const button of [$('#preview'), $('#postcard-play')]) {
   button.addEventListener('pointerenter', warmBeachArtwork, { once: true });
   button.addEventListener('focus', warmBeachArtwork, { once: true });
 }
-watch.addEventListener('click', () => {
-  watchOn = !watchOn;
-  watch.setAttribute('aria-pressed', String(watchOn));
-  try { localStorage.setItem(watchKey, watchOn ? 'on' : 'off'); }
-  catch { /* Keep this visit’s preference in memory. */ }
-  if (!watchOn) return;
-  pour.activateSound();
-  if (pourSchedule().isFive) tick(watch);
-});
-
 function showSoundState(enabled, unavailable) {
   $('#sound').setAttribute('aria-pressed', String(enabled));
   $('#sound-text').textContent = enabled ? 'Sound on' : 'Sound off';
