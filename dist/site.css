@@ -86,7 +86,6 @@ h1 { font-family:var(--display); font-size:clamp(3.45rem,5.95vw,5.75rem); font-w
 .preview .icon { width:1.12rem; height:1.12rem; }
 .preview:hover { background:#ffc28b; }
 .preview:active { transform:translateY(1px); box-shadow:0 1px 0 #925f3b; }
-.tracker-actions { display:flex; flex-wrap:wrap; align-items:center; gap:.55rem 1.15rem; }
 .notice { font-size:.9rem; margin:.8rem 0 0; max-width:32em; }
 .postcard { position:relative; width:97%; margin:.5rem auto 0; padding:clamp(.62rem,1vw,.95rem); padding-bottom:0; color-scheme:light; background:#fff1cf; transform:rotate(2.4deg); border:1px solid #e0cda5; box-shadow:1px 2px 1px #0b242c66,4px 10px 16px -4px #061c2490; }
 .postcard-art { display:block; width:100%; height:auto; }
@@ -228,7 +227,6 @@ h2 { font:800 clamp(1.55rem,2.2vw,2rem)/1.1 var(--display); letter-spacing:-.055
   .brand img { width:2rem; height:2rem; }
   nav { gap:.25rem; }
   .sound { padding:.42rem .6rem; }
-  .tracker-actions { column-gap:.75rem; }
 }
 @media(max-width:23rem) {
   .sound { width:2.6rem; height:2.6rem; padding:0; }
@@ -241,7 +239,6 @@ h2 { font:800 clamp(1.55rem,2.2vw,2rem)/1.1 var(--display); letter-spacing:-.055
   .destination > span { min-width:0; }
   .place { overflow-wrap:anywhere; }
   .tile { width:3rem; }
-  .tracker-actions { column-gap:.6rem; }
   .preview { padding-inline:.65rem; gap:.4rem; font-size:.85rem; }
   .local-note { font-size:.75rem; }
   .inscription { min-width:0; font-size:1rem; white-space:normal; overflow-wrap:anywhere; }
@@ -269,7 +266,6 @@ h2 { font:800 clamp(1.55rem,2.2vw,2rem)/1.1 var(--display); letter-spacing:-.055
   .tile { width:clamp(2rem,5vw,2.75rem); font-size:2.75rem; }
   .time-unit { gap:.25rem; }
   .time-unit > span { font-size:.6rem; }
-  .tracker-actions { gap:.25rem .55rem; }
   .preview { min-height:2.45rem; padding:.38rem .65rem; font-size:.8rem; }
   .postcard { width:96%; }
   figcaption { min-height:2.65rem; padding-inline:.15rem; }

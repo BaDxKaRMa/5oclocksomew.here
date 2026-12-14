@@ -71,6 +71,7 @@ test('resuming interrupted audio on a full glass plays only the waves', async ({
 });
 
 test('the live round opens at five, drains at 5:01 and restores keyboard focus', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('5oclock.watch', 'off'));
   await page.goto('/');
   const arrival = page.locator('#upcoming button').first();
   await arrival.focus();
@@ -82,9 +83,11 @@ test('the live round opens at five, drains at 5:01 and restores keyboard focus',
   await expect(scene.locator('#scene-mode')).toHaveText('Live now');
   await expect(page.locator('.countdown')).toBeHidden();
   await expect(scene).toHaveAttribute('data-phase', 'hold');
-  // An ordinary in-scene gesture must still unlock audio after auto-opening.
+  // Unlock the surf on a full glass without replaying the opening cue.
+  const cuesBeforeGesture = await page.evaluate(() => window.cueOffsets.length);
   await scene.locator('.scene-city').click();
-  await page.waitForFunction(() => window.playingAudio().surf);
+  await page.waitForFunction(() => window.playingAudio().surf && !window.playingAudio().cue);
+  expect(await page.evaluate(() => window.cueOffsets.length)).toBe(cuesBeforeGesture);
   await page.clock.setFixedTime(fiveOhOne);
   await expect(scene).toHaveAttribute('data-phase', 'drain');
   await page.waitForFunction(() => window.playingAudio().cue);
@@ -99,10 +102,27 @@ test('a fresh visitor gets the animated transition without clicking', async ({ p
   await page.goto('/');
   await expect(page.locator('.pour-scene')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Watch mode' })).toHaveCount(0);
+  const toggles = page.locator('button[aria-pressed]');
+  await expect(toggles).toHaveCount(1);
+  await expect(toggles).toHaveAccessibleName('Celebration sound');
   await page.clock.setFixedTime(five);
   await expect(page.locator('.travel-sheet')).toBeAttached();
   await expect(page.locator('#scene-mode')).toHaveText('Live now');
   await expect(page.locator('.pour-scene')).toHaveAttribute('data-phase', 'pour');
+});
+
+test('a saved mute setting keeps the automatic live pour silent', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('5oclock.sound', 'off'));
+  await page.goto('/');
+  await expect(page.locator('#sound')).toHaveAttribute('aria-pressed', 'false');
+  await page.clock.setFixedTime(five);
+  const scene = page.locator('.pour-scene');
+  await expect(scene).toHaveAttribute('data-phase', 'pour');
+  await expect(scene.locator('.scene-sound')).toHaveAttribute('aria-pressed', 'false');
+  await scene.locator('.scene-city').click();
+  await expect(scene).toHaveAttribute('data-phase', 'hold');
+  expect(await page.evaluate(() => window.playingAudio())).toEqual({ surf: false, cue: false });
+  expect(await page.evaluate(() => window.cueOffsets)).toEqual([]);
 });
 
 test('a previously disabled Watch setting does not gate a live round', async ({ page }) => {
@@ -146,6 +166,7 @@ test('the clock retains keyboard focus when an arrival moves', async ({ page }) 
   await page.keyboard.press('Enter');
   await expect(page.locator('#details')).toBeVisible();
   await page.clock.setFixedTime(five);
+  await expect(page.locator('.pour-scene')).toBeVisible();
   await expect(page.locator('#scene-mode')).toHaveText('Live now');
   await expect(page.locator('#details')).toBeHidden();
   await page.keyboard.press('Escape');
