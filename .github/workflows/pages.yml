@@ -1,6 +1,8 @@
 name: Publish the clock
 
 on:
+  pull_request:
+    branches: [main]
   push:
     branches: [main]
   workflow_dispatch:
@@ -8,8 +10,9 @@ on:
 permissions: {}
 
 concurrency:
-  group: pages
-  cancel-in-progress: false
+  # Keep releases serialized, and supersede stale checks only within the same PR.
+  group: ${{ github.ref == 'refs/heads/main' && 'pages' || format('pages-check-{0}', github.ref) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   check:
@@ -29,11 +32,13 @@ jobs:
       - run: npx playwright install --with-deps chromium webkit
       - run: npm run test:browser
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         with:
           path: dist/
 
   deploy:
     needs: check
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
     permissions:
       pages: write
